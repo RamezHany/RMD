@@ -1,0 +1,60 @@
+import { useAppState } from "../state/appStore";
+
+export function StatusBar() {
+  const { screen, editorMode, cursor } = useAppState();
+
+  if (screen === "about") {
+    return (
+      <footer className="statusbar">
+        <span>About · RMD v0.1.0</span>
+        <span>Zero network calls · ~10 MB</span>
+      </footer>
+    );
+  }
+
+  if (screen === "settings") {
+    return (
+      <footer className="statusbar">
+        <span>
+          Ln {cursor.line}, Col {cursor.col} · UTF-8 · Markdown · {cursor.lineCount} lines
+        </span>
+        <span>RMD v0.1</span>
+      </footer>
+    );
+  }
+
+  if (screen !== "editor" || editorMode === "read") {
+    return null;
+  }
+
+  if (editorMode === "write") {
+    return (
+      <footer className="statusbar statusbar--muted">
+        <span>Write mode · edits save as Markdown · No AI build</span>
+        <span style={{ color: "var(--text-faint)" }}>
+          Ln {cursor.line}, Col {cursor.col} · UTF-8
+        </span>
+      </footer>
+    );
+  }
+
+  if (editorMode === "code") {
+    return (
+      <footer className="statusbar">
+        <span>
+          Ln {cursor.line}, Col {cursor.col} · UTF-8 · Markdown · {cursor.lineCount} lines
+        </span>
+        <span>Code mode — Ctrl+Shift+V switches to Split (live preview)</span>
+      </footer>
+    );
+  }
+
+  return (
+    <footer className="statusbar statusbar--muted">
+      <span>
+        Ln {cursor.line}, Col {cursor.col} · UTF-8 · Markdown · {cursor.lineCount} lines
+      </span>
+      <span style={{ color: "var(--text-faint)" }}>Split mode · Live preview</span>
+    </footer>
+  );
+}
