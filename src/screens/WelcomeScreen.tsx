@@ -1,0 +1,84 @@
+import { useState } from "react";
+import rmdMonogramUrl from "../assets/rmd-monogram.svg";
+import { flattenWorkspaceFiles } from "../data/sampleWorkspace";
+import { useAppState } from "../state/appStore";
+
+export function WelcomeScreen() {
+  const {
+    files,
+    openWorkspaceFile,
+    openLocalFilePicker,
+    openDroppedFile,
+    setScreen,
+  } = useAppState();
+  const [dragOver, setDragOver] = useState(false);
+
+  const recentFiles = flattenWorkspaceFiles(files).slice(0, 3);
+
+  const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragOver(false);
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    openDroppedFile(file.name, text);
+  };
+
+  return (
+    <div
+      className={`welcome-canvas ${dragOver ? "welcome-canvas--dragover" : ""}`}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragOver(true);
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={handleDrop}
+    >
+      <img src={rmdMonogramUrl} alt="RMD" className="welcome-monogram" />
+      <h1 className="welcome-title">rmd</h1>
+      <p className="welcome-subtitle">Markdown, designed.</p>
+
+      <div className="welcome-cta-row">
+        <button
+          type="button"
+          className="rh-btn rh-btn--primary welcome-cta-btn"
+          onClick={openLocalFilePicker}
+        >
+          Open File
+        </button>
+        <button
+          type="button"
+          className="rh-btn rh-btn--ghost welcome-cta-btn"
+          onClick={() => setScreen("editor")}
+        >
+          Open Folder
+        </button>
+      </div>
+
+      <p className="welcome-drop-hint">or drop a .md file anywhere in this window</p>
+
+      <div className="welcome-recent-card">
+        <p className="welcome-recent-label">RECENT FILES</p>
+        {recentFiles.map((file) => (
+          <button
+            key={file.id}
+            type="button"
+            className="welcome-recent-row"
+            onClick={() => openWorkspaceFile(file)}
+          >
+            <span className="welcome-recent-dot" />
+            <span className="welcome-recent-name">{file.name}</span>
+            <span className="welcome-recent-path">{file.displayPath}</span>
+            <span className="welcome-recent-age">{file.updatedAgo ?? "2h"}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="welcome-pills">
+        <span className="welcome-pill">GitHub-faithful preview</span>
+        <span className="welcome-pill">WYSIWYG + code editor</span>
+        <span className="welcome-pill">Rust · Tauri · ~10 MB</span>
+      </div>
+    </div>
+  );
+}
