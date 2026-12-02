@@ -1,0 +1,306 @@
+import { useEffect, useRef, useState } from "react";
+import rmdMarkUrl from "../assets/rmd-mark.svg";
+import { performWindowAction } from "../lib/bridge";
+import { EditorMode, useAppState } from "../state/appStore";
+
+const MODES: { id: EditorMode; label: string }[] = [
+  { id: "code", label: "Code" },
+  { id: "write", label: "Write" },
+  { id: "split", label: "Split" },
+  { id: "read", label: "Read" },
+];
+
+export function TitleBar() {
+  const {
+    screen,
+    setScreen,
+    editorMode,
+    setEditorMode,
+    tabs,
+    activeTabId,
+    selectTab,
+    closeTab,
+    openLocalFilePicker,
+    createUntitledFile,
+    saveActiveFile,
+    openQuickLook,
+    openSettingsAt,
+  } = useAppState();
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", handleOutside);
+    return () => window.removeEventListener("mousedown", handleOutside);
+  }, []);
+
+  const showBrandMark = screen !== "setup" && screen !== "settings" && screen !== "about" && screen !== "welcome";
+  const showTabs = screen === "editor" || screen === "settings";
+  const showModeSwitcher = screen === "editor";
+  const isAbout = screen === "about";
+
+  return (
+    <header className="titlebar" data-tauri-drag-region>
+      <div className="titlebar-left" ref={menuRef}>
+        <div className="traffic-lights">
+          {/* TODO(issue): Adapt window controls for native Windows/Linux caption buttons */}
+          <button
+            type="button"
+            className="traffic-dot traffic-dot--close"
+            title="Close"
+            onClick={() => performWindowAction("close")}
+          />
+          <button
+            type="button"
+            className="traffic-dot traffic-dot--minimize"
+            title="Minimize"
+            onClick={() => performWindowAction("minimize")}
+          />
+          <button
+            type="button"
+            className="traffic-dot traffic-dot--maximize"
+            title="Maximize"
+            onClick={() => performWindowAction("maximize")}
+          />
+        </div>
+
+        <button
+          type="button"
+          className="brand-button"
+          onClick={() => setMenuOpen((prev) => !prev)}
+          title="RMD Menu"
+        >
+          {showBrandMark && <img src={rmdMarkUrl} alt="RMD" className="brand-mark-sm" />}
+          <span className={isAbout ? "brand-word brand-word--mono" : "brand-word"}>rmd</span>
+        </button>
+
+        {menuOpen && (
+          <div className="app-menu-dropdown" role="menu">
+            <button
+              type="button"
+              className="app-menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                openLocalFilePicker();
+              }}
+            >
+              <span>Open File…</span>
+              <span className="app-menu-shortcut">Ctrl+O</span>
+            </button>
+            <button
+              type="button"
+              className="app-menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                createUntitledFile();
+              }}
+            >
+              <span>New Markdown File</span>
+              <span className="app-menu-shortcut">Ctrl+N</span>
+            </button>
+            <button
+              type="button"
+              className="app-menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                saveActiveFile();
+              }}
+            >
+              <span>Save</span>
+              <span className="app-menu-shortcut">Ctrl+S</span>
+            </button>
+            <div className="app-menu-divider" />
+            <button
+              type="button"
+              className="app-menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                openQuickLook();
+              }}
+            >
+              <span>Quick Look</span>
+              <span className="app-menu-shortcut">Space</span>
+            </button>
+            <button
+              type="button"
+              className="app-menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                setScreen("welcome");
+              }}
+            >
+              <span>Welcome Screen</span>
+            </button>
+            <button
+              type="button"
+              className="app-menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                setScreen("setup");
+              }}
+            >
+              <span>First-Run Setup</span>
+            </button>
+            <div className="app-menu-divider" />
+            <button
+              type="button"
+              className="app-menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                openSettingsAt("general");
+              }}
+            >
+              <span>Settings</span>
+              <span className="app-menu-shortcut">Ctrl+,</span>
+            </button>
+            <button
+              type="button"
+              className="app-menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                openSettingsAt("about");
+              }}
+            >
+              <span>About RMD (v0.1.0)</span>
+            </button>
+          </div>
+        )}
+
+        {showTabs && (
+          <div className="titlebar-tabs" role="tablist">
+            {(screen === "settings" ? tabs.slice(0, 1) : tabs).map((tab) => {
+              const isActive = tab.id === activeTabId;
+              const isDirty = tab.content !== tab.savedContent;
+              return (
+                <div
+                  key={tab.id}
+                  role="tab"
+                  aria-selected={isActive}
+                  className={`tab-item ${isActive ? "tab-item--active" : ""}`}
+                  onClick={() => selectTab(tab.id)}
+                >
+                  {isDirty && <span className="tab-dirty-dot" title="Unsaved changes" />}
+                  <span>{tab.name}</span>
+                  <button
+                    type="button"
+                    className="tab-close"
+                    aria-label={`Close ${tab.name}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      closeTab(tab.id);
+                    }}
+                  >
+                    ×
+                  </button>
+                </div>
+              );
+            })}
+            {screen === "editor" && (
+              <button
+                type="button"
+                className="tab-add-btn"
+                title="New file"
+                onClick={createUntitledFile}
+              >
+                +
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="titlebar-right">
+        {showModeSwitcher && (
+          <div className="mode-switcher" role="group" aria-label="Editor mode">
+            {MODES.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                className={`mode-btn ${editorMode === m.id ? "mode-btn--active" : ""}`}
+                onClick={() => setEditorMode(m.id)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {isAbout ? (
+          <nav className="about-top-nav" aria-label="Settings quick navigation">
+            <button
+              type="button"
+              className="about-top-link"
+              onClick={() => openSettingsAt("general")}
+            >
+              General
+            </button>
+            <button
+              type="button"
+              className="about-top-link"
+              onClick={() => openSettingsAt("editor")}
+            >
+              Editor
+            </button>
+            <button
+              type="button"
+              className="about-top-link"
+              onClick={() => openSettingsAt("appearance")}
+            >
+              Appearance
+            </button>
+            <button
+              type="button"
+              className="about-top-link about-top-link--active"
+              onClick={() => openSettingsAt("about")}
+            >
+              About
+            </button>
+          </nav>
+        ) : (
+          <>
+            {screen === "editor" && (
+              <>
+                <button
+                  type="button"
+                  className="icon-action-btn"
+                  title="Quick Look (Space on selected file)"
+                  onClick={() => openQuickLook()}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  className="icon-action-btn"
+                  title="Settings"
+                  onClick={() => openSettingsAt("general")}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  </svg>
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              className="version-pill"
+              title="About RMD v0.1.0"
+              onClick={() => openSettingsAt("about")}
+            >
+              v0.1 · No AI
+            </button>
+          </>
+        )}
+      </div>
+    </header>
+  );
+}

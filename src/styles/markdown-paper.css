@@ -1,0 +1,197 @@
+/* GitHub-faithful paper card for Split, Read, and Quick Look previews */
+.markdown-paper {
+  background: var(--paper-bg);
+  color: var(--paper-text);
+  user-select: text;
+  font-family: var(--font-ui);
+  overflow-y: auto;
+}
+
+.markdown-paper--split {
+  flex: 1;
+  min-height: 0;
+  border-radius: 10px;
+  padding: 20px 22px 28px;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.markdown-paper--read {
+  width: 100%;
+  max-width: 820px;
+  min-height: 760px;
+  border-radius: 12px;
+  padding: 32px 44px 48px;
+  font-size: 13px;
+  line-height: 1.68;
+}
+
+.markdown-paper--quicklook {
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  padding: 28px 36px 36px;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.markdown-paper-meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin: -6px 0 14px;
+}
+
+.markdown-paper h1 {
+  font-size: 28px;
+  font-weight: 700;
+  margin: 0 0 12px;
+  line-height: 1.25;
+  color: var(--paper-text);
+}
+
+.markdown-paper--split h1 {
+  font-size: 22px;
+}
+
+.markdown-paper h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 22px 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--paper-border);
+  color: var(--paper-text);
+}
+
+.markdown-paper--split h2 {
+  font-size: 15px;
+}
+
+.markdown-paper h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 18px 0 8px;
+  color: var(--paper-text);
+}
+
+.markdown-paper p {
+  margin: 0 0 12px;
+}
+
+.markdown-paper p:has(> img) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.markdown-paper img {
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+}
+
+.markdown-paper ul,
+.markdown-paper ol {
+  margin: 0 0 14px;
+  padding-left: 20px;
+}
+
+.markdown-paper li {
+  margin: 5px 0;
+}
+
+.markdown-paper ul.contains-task-list,
+.markdown-paper li.task-list-item {
+  list-style: none;
+  padding-left: 0;
+}
+
+.markdown-paper li.task-list-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.markdown-paper .task-check {
+  color: var(--check-green);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.markdown-paper .task-box {
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid var(--paper-muted);
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.markdown-paper code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--paper-code-light);
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+
+.markdown-paper pre {
+  background: var(--paper-code-dark);
+  color: var(--text-primary);
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin: 14px 0;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.markdown-paper--quicklook pre,
+.markdown-paper--split pre {
+  background: var(--paper-code-light);
+  color: var(--paper-text);
+}
+
+.markdown-paper pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+}
+
+.markdown-paper table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 14px 0;
+}
+
+.markdown-paper th,
+.markdown-paper td {
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--paper-border);
+  text-align: left;
+  font-size: 12.5px;
+}
+
+.markdown-paper th {
+  font-weight: 600;
+  color: var(--paper-muted);
+}
+
+.markdown-paper th:last-child,
+.markdown-paper td:last-child {
+  text-align: right;
+}
+
+.markdown-paper td:last-child {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.markdown-paper blockquote {
+  margin: 14px 0;
+  padding: 4px 14px;
+  border-left: 3px solid var(--accent);
+  color: var(--paper-muted);
+}
