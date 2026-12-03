@@ -3,7 +3,7 @@ import { AppStateProvider, useAppState } from "./state/appStore";
 import { TitleBar } from "./components/TitleBar";
 import { StatusBar } from "./components/StatusBar";
 import { EditorWorkspace } from "./screens/EditorWorkspace";
-import { QuickLookModal } from "./screens/QuickLookModal";
+import { QuickLookModal, useQuickLookWindowMode } from "./screens/QuickLookModal";
 import { SetupScreen } from "./screens/SetupScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { AboutScreen } from "./screens/AboutScreen";
@@ -12,6 +12,7 @@ import { listenForNativeFileDrops } from "./lib/bridge";
 import { ShortcutAction, eventMatchesShortcut } from "./lib/shortcuts";
 
 function RmdShell() {
+  const quickLookWindow = useQuickLookWindowMode();
   const {
     screen,
     setEditorMode,
@@ -204,8 +205,14 @@ function RmdShell() {
     openDroppedFile(file.name, content);
   };
 
-  if (!settingsReady) {
+  if (!quickLookWindow.ready || !settingsReady) {
     return <div className="app-shell" aria-busy="true" />;
+  }
+
+  if (quickLookWindow.standalone) {
+    return (
+      <QuickLookModal standalone initialPath={quickLookWindow.path} />
+    );
   }
 
   return (

@@ -26,6 +26,7 @@ import {
   saveAppSettings,
   saveFileDialog,
   saveMarkdownFile,
+  showQuickLookWindow,
   watchOpenFiles,
 } from "../lib/bridge";
 import { DEFAULT_SHORTCUTS, ShortcutMap, mergeShortcuts } from "../lib/shortcuts";
@@ -862,6 +863,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const openQuickLook = useCallback(
     (file?: WorkspaceFileNode) => {
       if (file && !file.isDir) {
+        if (!file.path.startsWith("sample://") && !file.path.startsWith("untitled://")) {
+          void showQuickLookWindow(file.path);
+          return;
+        }
         setQuickLookFile({
           id: file.id,
           name: file.name,
@@ -874,6 +879,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       if (activeTab) {
+        if (
+          !activeTab.path.startsWith("sample://") &&
+          !activeTab.path.startsWith("untitled://")
+        ) {
+          void showQuickLookWindow(activeTab.path);
+          return;
+        }
         setQuickLookFile(activeTab);
       }
     },
