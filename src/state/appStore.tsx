@@ -22,6 +22,8 @@ import {
   rememberRecentFile,
   renderMarkdown,
   saveAppSettings,
+  setNativeTheme,
+  listenForNativeThemeChange,
   saveFileDialog,
   saveMarkdownFile,
   setLaunchAtLogin,
@@ -54,7 +56,7 @@ export interface RmdSettings {
   setDefaultAppForMd: boolean;
   runInBackground: boolean;
   launchAtLogin: boolean;
-  previewTheme: "light" | "dark";
+  previewTheme: "light" | "dark" | "system";
   sidebarOpen: boolean;
   editorFontSize: number;
   tabSize: number;
@@ -304,7 +306,34 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const fileConflict = activeTabId ? fileConflicts[activeTabId] ?? null : null;
 
   useEffect(() => {
-    document.documentElement.setAttribute("data-preview-theme", settings.previewTheme);
+    const apply = (theme: "light" | "dark") => {
+      document.documentElement.setAttribute("data-preview-theme", theme);
+    };
+    void setNativeTheme(settings.previewTheme === "system" ? null : settings.previewTheme);
+
+    if (settings.previewTheme !== "system") {
+      apply(settings.previewTheme);
+      return;
+    }
+
+    // Follow the OS immediately, then react to live Windows theme changes.
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    apply(media.matches ? "dark" : "light");
+    const onMediaChange = (event: MediaQueryListEvent) => apply(event.matches ? "dark" : "light");
+    media.addEventListener("change", onMediaChange);
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void listenForNativeThemeChange((theme) => {
+      if (!disposed) apply(theme);
+    }).then((stop) => {
+      if (disposed) stop();
+      else unlisten = stop;
+    });
+    return () => {
+      disposed = true;
+      media.removeEventListener("change", onMediaChange);
+      unlisten?.();
+    };
   }, [settings.previewTheme]);
 
   const persistSettings = useCallback(
