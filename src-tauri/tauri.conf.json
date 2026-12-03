@@ -34,12 +34,39 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "Ramez Hany",
+    "copyright": "Copyright (c) Ramez Hany. Licensed under Apache-2.0.",
+    "category": "DeveloperTool",
+    "shortDescription": "Markdown editor & viewer with taste.",
+    "longDescription": "RMD is a fast, private Markdown editor and viewer. Zero network calls. Opens .md files instantly with Quick Look and GitHub-faithful rendering.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "fileAssociations": [
+      {
+        "ext": ["md", "markdown"],
+        "name": "Markdown",
+        "description": "Markdown Document",
+        "role": "Editor",
+        "mimeType": "text/markdown"
+      }
+    ],
+    "windows": {
+      "certificateThumbprint": null,
+      "digestAlgorithm": "sha256",
+      "timestampUrl": "",
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "startMenuFolder": "RMD"
+      },
+      "wix": {
+        "language": "en-US"
+      }
+    }
   }
 }
