@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open, save } from "@tauri-apps/plugin-dialog";
@@ -231,9 +231,48 @@ export function renderMarkdownOfflineFallback(source: string): RenderedMarkdown 
   };
 }
 
-export async function renderMarkdown(source: string): Promise<RenderedMarkdown> {
+function documentBaseDir(path: string | undefined | null): string | null {
+  if (!path || path.startsWith("sample://") || path.startsWith("untitled://")) {
+    return null;
+  }
+  const unix = path.lastIndexOf("/");
+  const win = path.lastIndexOf("\\");
+  const idx = Math.max(unix, win);
+  if (idx <= 0) return null;
+  return path.slice(0, idx);
+}
+
+function rewriteLocalImageSources(html: string): string {
+  return html.replace(/<img\b([^>]*?)\bsrc="([^"]+)"/gi, (full, attrs: string, src: string) => {
+    const looksAbsolute =
+      src.startsWith("/") ||
+      /^[A-Za-z]:[\\/]/.test(src) ||
+      src.startsWith("\\\\");
+    if (!looksAbsolute || src.startsWith("asset:") || src.startsWith("http") || src.startsWith("data:")) {
+      return full;
+    }
+    try {
+      const converted = convertFileSrc(src);
+      return `<img${attrs}src="${converted}"`;
+    } catch {
+      return full;
+    }
+  });
+}
+
+export async function renderMarkdown(
+  source: string,
+  documentPath?: string | null
+): Promise<RenderedMarkdown> {
   if (isTauriRuntime()) {
-    return invoke<RenderedMarkdown>("render_markdown", { source });
+    const rendered = await invoke<RenderedMarkdown>("render_markdown", {
+      source,
+      baseDir: documentBaseDir(documentPath),
+    });
+    return {
+      ...rendered,
+      html: rewriteLocalImageSources(rendered.html),
+    };
   }
   return renderMarkdownOfflineFallback(source);
 }

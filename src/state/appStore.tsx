@@ -239,7 +239,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     const content = activeTab?.content ?? "";
-    renderMarkdown(content).then((result) => {
+    renderMarkdown(content, activeTab?.path).then((result) => {
       if (cancelled) return;
       setRenderedHtml(result.html);
       setHeadings(result.headings);

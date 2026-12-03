@@ -195,3 +195,87 @@
   border-left: 3px solid var(--accent);
   color: var(--paper-muted);
 }
+
+.markdown-paper .markdown-alert {
+  border-radius: 8px;
+  border-left-width: 4px;
+  padding: 10px 14px;
+  margin: 14px 0;
+  background: var(--paper-code-light);
+  color: var(--paper-text);
+}
+
+.markdown-paper .markdown-alert-note {
+  border-left-color: #0969da;
+}
+
+.markdown-paper .markdown-alert-tip {
+  border-left-color: var(--check-green);
+}
+
+.markdown-paper .markdown-alert-important {
+  border-left-color: #8250df;
+}
+
+.markdown-paper .markdown-alert-warning {
+  border-left-color: #bf8700;
+}
+
+.markdown-paper .markdown-alert-caution {
+  border-left-color: #cf222e;
+}
+
+.markdown-paper pre.codehilite {
+  background: var(--paper-code-dark);
+  color: #e6e8ed;
+}
+
+.markdown-paper--split pre.codehilite,
+.markdown-paper--quicklook pre.codehilite {
+  background: #02122e;
+  color: #e6e8ed;
+}
+
+/* syntect ClassStyle::Spaced token colors — RH Navy dark code aesthetic */
+.markdown-paper .codehilite .comment,
+.markdown-paper .codehilite .punctuation.definition.comment {
+  color: #8b9bb4;
+  font-style: italic;
+}
+
+.markdown-paper .codehilite .string,
+.markdown-paper .codehilite .constant.numeric {
+  color: #7ee787;
+}
+
+.markdown-paper .codehilite .keyword,
+.markdown-paper .codehilite .storage {
+  color: #ff7b72;
+}
+
+.markdown-paper .codehilite .entity.name.function,
+.markdown-paper .codehilite .support.function {
+  color: #d2a8ff;
+}
+
+.markdown-paper .codehilite .entity.name.type,
+.markdown-paper .codehilite .entity.name.class,
+.markdown-paper .codehilite .support.type {
+  color: #79c0ff;
+}
+
+.markdown-paper .codehilite .variable,
+.markdown-paper .codehilite .constant {
+  color: #ffa657;
+}
+
+.markdown-paper .codehilite .meta {
+  color: #c9d1d9;
+}
+
+.markdown-paper input[type="checkbox"] {
+  accent-color: var(--check-green);
+  width: 13px;
+  height: 13px;
+  margin: 0;
+}

@@ -20,7 +20,7 @@ export function QuickLookModal() {
   useEffect(() => {
     if (!quickLookFile) return;
     let cancelled = false;
-    renderMarkdown(quickLookFile.content).then((res) => {
+    renderMarkdown(quickLookFile.content, quickLookFile.path).then((res) => {
       if (!cancelled) setHtml(res.html);
     });
     return () => {
