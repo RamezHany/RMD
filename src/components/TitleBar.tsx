@@ -195,7 +195,7 @@ export function TitleBar() {
                 openSettingsAt("about");
               }}
             >
-              <span>About RMD (v0.1.0)</span>
+              <span>About RMD (v{__RMD_VERSION__})</span>
             </button>
           </div>
         )}
@@ -333,10 +333,10 @@ export function TitleBar() {
             <button
               type="button"
               className="version-pill"
-              title="About RMD v0.1.0"
+              title={`About RMD v${__RMD_VERSION__}`}
               onClick={() => openSettingsAt("about")}
             >
-              v0.1 · No AI
+              v{__RMD_VERSION__} · No AI
             </button>
           </>
         )}
