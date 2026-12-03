@@ -731,6 +731,41 @@ a:hover {
   min-width: 0;
 }
 
+.file-conflict-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 16px;
+  background: linear-gradient(180deg, #0b3370 0%, #03245c 100%);
+  border-bottom: 1px solid #25406b;
+  color: #e6e8ed;
+  flex-shrink: 0;
+}
+
+.file-conflict-banner__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.file-conflict-banner__copy strong {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #9fb0c9;
+  font-weight: 600;
+}
+
+.file-conflict-banner__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 .editor-main {
   display: flex;
   flex: 1;

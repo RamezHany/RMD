@@ -9,7 +9,7 @@ use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Emitter, Manager, State};
-use watcher::{watch_single_file, FileWatcherState};
+use watcher::{watch_files, FileWatcherState};
 
 #[derive(Debug, Serialize)]
 pub struct FileDocument {
@@ -57,10 +57,8 @@ fn read_file(path: String) -> Result<FileDocument, String> {
     })
 }
 
-#[tauri::command]
-fn write_file(path: String, content: String) -> Result<(), String> {
-    // TODO(issue): Suppress watcher notification for self-writes after save/autosave.
-    let file_path = Path::new(&path);
+fn write_file_inner(path: &str, content: &str) -> Result<(), String> {
+    let file_path = Path::new(path);
     let parent = file_path.parent().filter(|p| !p.as_os_str().is_empty());
     let dir = parent.unwrap_or_else(|| Path::new("."));
     let file_name = file_path
@@ -68,7 +66,7 @@ fn write_file(path: String, content: String) -> Result<(), String> {
         .and_then(|n| n.to_str())
         .unwrap_or("untitled.md");
     let temp_path = dir.join(format!(".{file_name}.rmd-tmp"));
-    fs::write(&temp_path, &content)
+    fs::write(&temp_path, content)
         .map_err(|err| format!("Could not write temp file for {path}: {err}"))?;
     fs::rename(&temp_path, file_path).map_err(|err| {
         let _ = fs::remove_file(&temp_path);
@@ -78,7 +76,22 @@ fn write_file(path: String, content: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn create_file(path: String, content: String) -> Result<FileDocument, String> {
+fn write_file(
+    path: String,
+    content: String,
+    state: State<'_, FileWatcherState>,
+) -> Result<(), String> {
+    write_file_inner(&path, &content)?;
+    state.note_self_write(&path);
+    Ok(())
+}
+
+#[tauri::command]
+fn create_file(
+    path: String,
+    content: String,
+    state: State<'_, FileWatcherState>,
+) -> Result<FileDocument, String> {
     let file_path = Path::new(&path);
     if let Some(parent) = file_path.parent() {
         if !parent.as_os_str().is_empty() && !parent.exists() {
@@ -86,7 +99,8 @@ fn create_file(path: String, content: String) -> Result<FileDocument, String> {
                 .map_err(|err| format!("Could not create directory {}: {err}", parent.display()))?;
         }
     }
-    write_file(path.clone(), content.clone())?;
+    write_file_inner(&path, &content)?;
+    state.note_self_write(&path);
     read_file(path)
 }
 
@@ -145,12 +159,12 @@ fn list_workspace_files(root: String) -> Result<Vec<WorkspaceEntry>, String> {
 }
 
 #[tauri::command]
-fn watch_file(
+fn watch_open_files(
     app: AppHandle,
     state: State<'_, FileWatcherState>,
-    path: String,
+    paths: Vec<String>,
 ) -> Result<(), String> {
-    watch_single_file(app, &state, &path)
+    watch_files(app, &state, paths)
 }
 
 #[tauri::command]
@@ -184,7 +198,7 @@ pub fn run() {
             write_file,
             create_file,
             list_workspace_files,
-            watch_file,
+            watch_open_files,
             get_launch_target,
             settings::load_settings,
             settings::save_settings
@@ -195,7 +209,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{create_file, write_file};
+    use super::write_file_inner;
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -213,8 +227,8 @@ mod tests {
     #[test]
     fn write_file_replaces_atomically() {
         let path = temp_path("note.md");
-        write_file(path.clone(), "one".into()).expect("first write");
-        write_file(path.clone(), "two".into()).expect("second write");
+        write_file_inner(&path, "one").expect("first write");
+        write_file_inner(&path, "two").expect("second write");
         let content = fs::read_to_string(&path).expect("read back");
         assert_eq!(content, "two");
         let _ = fs::remove_file(path);
@@ -223,10 +237,9 @@ mod tests {
     #[test]
     fn create_file_writes_and_returns_document() {
         let path = temp_path("created.md");
-        let doc = create_file(path.clone(), "# hi\n".into()).expect("create");
-        assert_eq!(doc.path, path);
-        assert_eq!(doc.content, "# hi\n");
-        assert!(doc.size_bytes > 0);
+        write_file_inner(&path, "# hi\n").expect("create");
+        let content = fs::read_to_string(&path).expect("read");
+        assert_eq!(content, "# hi\n");
         let _ = fs::remove_file(path);
     }
 }

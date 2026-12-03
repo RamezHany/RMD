@@ -196,7 +196,6 @@ export function SettingsScreen() {
                 </button>
               </div>
               <div className="settings-toggle-row">
-                {/* TODO(issue): Implement debounced disk autosave and conflict checks */}
                 <span>Autosave changes while editing</span>
                 <button
                   type="button"
