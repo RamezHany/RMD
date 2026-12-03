@@ -4,7 +4,7 @@
 
 RMD is a fast, lightweight Markdown editor and viewer for people who just want to *look* at a `.md` file — rendered properly, GitHub-faithful — and edit it when they need to, without opening a heavy editor or uploading it somewhere.
 
-> ✅ **Latest release: [v0.2.1](https://github.com/RamezHany/RMD/releases/tag/v0.2.1)** — Windows installer, proper app metadata, collapsible sidebar, Quick Look fixes. **v0.2.2 is in progress** (a full QA-hardening pass). See [CHANGELOG.md](CHANGELOG.md).
+> ✅ **Latest release: [v0.2.2](https://github.com/RamezHany/RMD/releases/tag/v0.2.2)** — Windows QA-hardening release: safe close/save flows, correct RTL rendering, Windows integration, System theme, print/export, local error log. See [CHANGELOG.md](CHANGELOG.md).
 >
 > 🌐 **Website & docs: [ramezhany.github.io/RMD](https://ramezhany.github.io/RMD/)**
 >
@@ -12,7 +12,7 @@ RMD is a fast, lightweight Markdown editor and viewer for people who just want t
 
 ## Download
 
-- **Windows:** download `RMD_0.2.1_x64-setup.exe` from the [v0.2.1 release](https://github.com/RamezHany/RMD/releases/tag/v0.2.1) (or grab the newest from [Releases](https://github.com/RamezHany/RMD/releases)). The installer registers RMD as a `.md` / `.markdown` handler, so double-clicking a Markdown file opens it in RMD.
+- **Windows:** download `RMD_0.2.2_x64-setup.exe` from the [v0.2.2 release](https://github.com/RamezHany/RMD/releases/tag/v0.2.2) (or grab the newest from [Releases](https://github.com/RamezHany/RMD/releases)). The installer registers RMD as a `.md` / `.markdown` handler and lists it in Default apps and Open With, so double-clicking a Markdown file opens it in RMD.
 - **macOS / Linux:** build from source for now (see [Build](#build)).
 
 ## The story
@@ -31,8 +31,11 @@ So I'm building it myself.
 - **Quick Look** — select a `.md` file, press Space: the rendered page opens instantly in a dedicated window.
 - **GitHub-faithful preview** — what you see is what GitHub renders: tables, alerts, task lists, SVG badges and shields, relative images, syntax highlighting.
 - **Made for opening files fast** — double-click a `.md` file (Windows), run `rmd file.md`, or pass `--quick-look`. A second launch forwards the file into the already-running window (single instance).
-- **Autosave** with an external-change conflict banner — if the file changes on disk while you edit, RMD tells you instead of silently overwriting.
-- **Reading comforts** — table of contents, light/dark themes, collapsible sidebar, customizable keyboard shortcuts, in-editor find.
+- **Windows integration** — Default apps / Open With registration, taskbar jump list of recent documents, an Open Recent menu, Snap Layouts and complete file/version metadata.
+- **Print and export** — Ctrl+P prints the rendered document or saves it as PDF; export standalone HTML with the active theme.
+- **Autosave** with an external-change conflict banner — if the file changes on disk while you edit, RMD tells you instead of silently overwriting. Closing with unsaved edits asks first, and read-only save failures offer Save As.
+- **Reading comforts** — table of contents, light/dark/System themes, collapsible sidebar, tab-size control, customizable keyboard shortcuts, in-editor find.
+- **Local-only error reporting** — panics and WebView errors go to a local log; a friendly error screen can copy diagnostics. Nothing is sent anywhere.
 - **100% offline** — no accounts, no cloud, no telemetry. The app makes **no runtime network calls** (enforced by CSP `connect-src 'none'`); your files never leave your machine.
 - **Fast and small** — a Rust core with a native webview; a 1 MB Markdown file opens and renders in under a second.
 
@@ -52,7 +55,7 @@ So I'm building it myself.
 - [x] **Phase 0** — Tauri scaffold; open a file from the terminal: `rmd file.md`
 - [x] **Phase 1** — Viewer: GitHub-style rendering, table of contents, light/dark themes
 - [x] **Phase 2** — Editor: split live preview, autosave → **v0.1.0 (editor & viewer — no AI)**
-- [x] **v0.2.x** — Windows installer + default `.md` handler (v0.2.0) · metadata, sidebar, Quick Look fixes, landing page & docs (v0.2.1) · QA-hardening pass (v0.2.2, in progress)
+- [x] **v0.2.x** — Windows installer + default `.md` handler (v0.2.0) · metadata, sidebar, Quick Look fixes, landing page & docs (v0.2.1) · QA-hardening, Windows integration, themes, print/export (v0.2.2)
 - [ ] **Phase 3** — *(post-v0.1)* Local model: section-level suggestions with a diff view
 - [ ] **Phase 4** — *(post-v0.1)* LoRA fine-tune + model evaluation
 
