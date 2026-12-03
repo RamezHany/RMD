@@ -16,7 +16,7 @@ const ZOOM_OPTIONS = ["90%", "100%", "110%", "125%"];
 type MarkName = "bold" | "italic" | "underline" | "strike" | "code" | "link";
 
 export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
-  const { activeTab, updateActiveContent, setCursor } = useAppState();
+  const { activeTab, updateActiveContent, setCursor, settings } = useAppState();
   const applyingExternalRef = useRef(false);
   const lastEmittedRef = useRef<string>(activeTab?.content ?? "");
 
@@ -330,7 +330,7 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
       </div>
 
       <div className="editor-main">
-        <Sidebar onSelectHeading={onSelectHeading} />
+        {settings.sidebarOpen && <Sidebar onSelectHeading={onSelectHeading} />}
         <div className="write-canvas">
           <div className="write-sheet" style={{ transform: `scale(${zoomScale})` }}>
             <div className="write-sheet-meta">

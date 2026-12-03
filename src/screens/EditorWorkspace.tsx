@@ -57,10 +57,7 @@ export function EditorWorkspace() {
     return (
       <div className="editor-workspace">
         <FileConflictBanner />
-        <div className="editor-main">
-          {sidebar}
-          <WriteModeEditor onSelectHeading={handleSelectHeading} />
-        </div>
+        <WriteModeEditor onSelectHeading={handleSelectHeading} />
       </div>
     );
   }
