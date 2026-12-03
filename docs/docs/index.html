@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>RMD documentation</title>
-  <meta name="description" content="Documentation for RMD v0.2.1: installation, the four modes, Quick Look, settings, shortcuts and CLI." />
+  <meta name="description" content="Documentation for RMD v0.2.2: installation, the four modes, Quick Look, settings, shortcuts and CLI." />
   <link rel="icon" href="../assets/rmd-mark.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="../assets/styles.css" />
   <script src="../assets/app.js" defer></script>
@@ -43,7 +43,7 @@
     <main class="docs-content">
       <section id="intro">
         <h1>RMD documentation</h1>
-        <p>These pages describe RMD as it behaves at version 0.2.1.</p>
+        <p>These pages describe RMD as it behaves at version 0.2.2.</p>
         <h2>Introduction</h2>
         <p>RMD is a fast Markdown editor and viewer built for README files, notes and documentation. It runs as a desktop app on Windows with a Tauri 2 shell and a React interface. RMD makes no runtime network calls: the webview policy sets <code>connect-src 'none'</code>.</p>
         <p>It is for people who write Markdown and want a clean preview without a browser, a cloud service or an AI assistant. There are no AI features in RMD.</p>
@@ -55,7 +55,7 @@
 
       <section id="install">
         <h2>Installation</h2>
-        <p>RMD ships an NSIS installer for Windows. Download it from the <a href="https://github.com/RamezHany/RMD/releases/latest">latest release</a> and run <code>RMD_0.2.1_x64-setup.exe</code>. The installer uses per-user install mode, so it does not need administrator rights.</p>
+        <p>RMD ships an NSIS installer for Windows. Download it from the <a href="https://github.com/RamezHany/RMD/releases/latest">latest release</a> and run <code>RMD_0.2.2_x64-setup.exe</code>. The installer uses per-user install mode, so it does not need administrator rights.</p>
         <h3>First run</h3>
         <p>On first launch, RMD opens a short setup screen. Choose your name, workspace folder, default view, Quick Look shortcut and whether RMD should be the default app for Markdown files. The choices are saved to disk, so the next launch opens the editor directly.</p>
         <h3>Default .md handler</h3>
@@ -138,14 +138,14 @@
           </tbody>
         </table>
         <h3>Quick Look &amp; appearance</h3>
-        <p>Quick Look settings show the preview shortcut and the keys for closing or opening the previewed file. Appearance controls the preview paper theme: light or dark. Recent files are listed on the welcome screen and can be cleared there.</p>
+        <p>Quick Look settings show the preview shortcut and the keys for closing or opening the previewed file. Appearance controls the preview paper theme: light, dark or System (follows Windows live). Recent files are listed in the RMD menu under Open Recent and on the welcome screen.</p>
         <h3>Shortcuts</h3>
         <p>Every shortcut can be reassigned. RMD warns when a new chord conflicts with an existing one.</p>
       </section>
 
       <section id="shortcuts">
         <h2>Keyboard shortcuts</h2>
-        <p>These are the defaults at v0.2.1. You can change them under Settings → Shortcuts.</p>
+        <p>These are the defaults at v0.2.2. You can change them under Settings → Shortcuts.</p>
         <table>
           <thead><tr><th>Action</th><th>Shortcut</th></tr></thead>
           <tbody>
@@ -153,6 +153,7 @@
             <tr><td>Open folder</td><td>Ctrl+Shift+O</td></tr>
             <tr><td>Save file</td><td>Ctrl+S</td></tr>
             <tr><td>Save as</td><td>Ctrl+Shift+S</td></tr>
+            <tr><td>Print / Export PDF</td><td>Ctrl+P</td></tr>
             <tr><td>New file</td><td>Ctrl+N</td></tr>
             <tr><td>Close tab</td><td>Ctrl+W</td></tr>
             <tr><td>Next tab</td><td>Ctrl+Tab</td></tr>
@@ -183,7 +184,7 @@ rmd -q notes.md            # short form of --quick-look</code></pre>
       <section id="faq">
         <h2>FAQ &amp; troubleshooting</h2>
         <h3>Why does Windows say "unknown publisher"?</h3>
-        <p>RMD 0.2.1 is not code-signed. The installer and executable contain complete identity metadata and the RMD icon, but SmartScreen's publisher trust comes from a code-signing certificate. Removing that warning needs a purchased certificate and a signing step; it is not part of this release.</p>
+        <p>RMD 0.2.2 is not code-signed. The installer and executable contain complete identity metadata and the RMD icon, but SmartScreen's publisher trust comes from a code-signing certificate. Removing that warning needs a purchased certificate and a signing step; it is not part of this release.</p>
         <h3>Where are my settings stored?</h3>
         <p>In the RMD application configuration folder on your machine. Settings, recent files and setup completion are written there and read on the next launch.</p>
         <h3>Does RMD send my files anywhere?</h3>
@@ -193,7 +194,7 @@ rmd -q notes.md            # short form of --quick-look</code></pre>
         <h3>Quick Look shows a preview but I cannot see the editor behind it.</h3>
         <p>Quick Look is a separate always-on-top window. Press <code>Esc</code> or click the close button to dismiss it. Reopen it any time with the eye icon or <code>Space</code> on a file row.</p>
         <h3>Can I use RMD without AI features?</h3>
-        <p>Yes — RMD has no AI features at all. Issues for AI work are tracked separately and are out of scope for v0.2.1.</p>
+        <p>Yes — RMD has no AI features at all. Issues for AI work are tracked separately and are out of scope for v0.2.2.</p>
       </section>
     </main>
   </div>

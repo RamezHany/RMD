@@ -1,5 +1,41 @@
 # Changelog
 
+## v0.2.2 — 2026-12-03
+
+QA-hardening release: all 31 issues from the Grok Build QA report on v0.2.0 are fixed, plus the release-process work in #99.
+
+### Added
+- Windows file association with `RMD.Markdown` ProgId, friendly icon, SupportedTypes and a RegisteredApplications capability for Default apps / Open With (#69)
+- Taskbar jump-list recent documents and a File-style Open Recent menu (#72)
+- System theme option that follows the Windows light/dark setting live (#73)
+- Local error log at `%APPDATA%\RMD\logs\rmd-error.log`, friendly error screen and Copy diagnostics (#74)
+- Print / Save as PDF (Ctrl+P) and standalone HTML export using the active theme (#76)
+- Snap Layouts flyout for the frameless title bar and a tab-size editor setting (#70)
+- Complete standard VersionInfo fields on `rmd.exe` and `uninstall.exe` (#71)
+- Generated changelog page on the docs site plus a required changelog/README release checklist (#99)
+
+### Changed
+- Tables default to start alignment and honour centred columns in Read and Split previews (#64, #65)
+- Folder tree walks beyond three levels and tab strips scroll to reveal the active tab (#66, #60)
+- Caption buttons expose accessible names and states; Arabic filenames and bidi meta lines are isolated (#67, #68)
+- Title-bar badge, About, footer and status bar all show the installed version; the fake update check is gone (#41, #63)
+- CHANGELOG backfilled with the missing v0.2.1 entry (#99)
+
+### Fixed
+- Space types a space instead of opening Quick Look (#37)
+- Closing the window asks before discarding unsaved changes (#55), and read-only save failures are reported with a Save As option (#56)
+- Arabic content renders with correct direction in Read mode (#38)
+- FILES panel shows the real workspace folder (#40); closing hides to tray when Run in background is enabled (#45)
+- Relative local images render on Windows (#54); large files open without a sample flash, typing lag or memory blow-up (#57)
+- No false "removed or renamed on disk" banner after RMD's own save, and conflicts stay with their tab (#58)
+- Split preview follows editor scroll (#59); shortcut recordings use physical keys on Arabic layouts (#61)
+- Clicked links open in the system browser only after explicit confirmation; no unexplained HTTPS calls (#62)
+- Write mode keeps code highlighting and task items on one line (#42) and only says "edited" for real unsaved changes (#43)
+- Reading progress reaches 100% on short documents (#44); the window fits inside the monitor work area (#46)
+
+### Guarantees
+- No AI features, no runtime network calls, no design changes beyond the issues listed above
+
 ## v0.2.1 — 2026-12-03
 
 Polish release after the first Windows installer.
