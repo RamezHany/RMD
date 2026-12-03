@@ -21,6 +21,7 @@ export function Sidebar({ onSelectHeading }: SidebarProps) {
     setActiveHeadingId,
     readingProgress,
     wordCount,
+    settings,
   } = useAppState();
 
   const isReadMode = editorMode === "read";
@@ -54,12 +55,21 @@ export function Sidebar({ onSelectHeading }: SidebarProps) {
           }`}
           onClick={() => openWorkspaceFile(node)}
           onKeyDown={(e) => {
-            if (e.code === "Space") {
+            const ql = settings.shortcuts.quickLook || "Space";
+            const isQuickLook =
+              (ql.toLowerCase() === "space" && e.code === "Space") ||
+              e.key.toLowerCase() === ql.toLowerCase();
+            if (isQuickLook) {
               e.preventDefault();
               openQuickLook(node);
+              return;
+            }
+            if (e.key === "Enter") {
+              e.preventDefault();
+              openWorkspaceFile(node);
             }
           }}
-          title="Click to open · Press Space for Quick Look"
+          title={`Click or Enter to open · ${settings.shortcuts.quickLook || "Space"} for Quick Look`}
         >
           <span>{node.name}</span>
         </button>

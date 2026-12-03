@@ -187,19 +187,21 @@ export function SetupScreen() {
             <div className="shortcuts-table">
               <div className="shortcuts-row">
                 <span>Quick Look preview</span>
-                <span className="rh-keycap">{settings.quickLookShortcut}</span>
+                <span className="rh-keycap">{settings.shortcuts.quickLook}</span>
               </div>
               <div className="shortcuts-row">
                 <span>Switch to Split live preview</span>
-                <span className="rh-keycap" style={{ minWidth: 130 }}>Ctrl+Shift+V</span>
+                <span className="rh-keycap" style={{ minWidth: 130 }}>
+                  {settings.shortcuts.modeSplit}
+                </span>
               </div>
               <div className="shortcuts-row">
                 <span>Open file</span>
-                <span className="rh-keycap">Ctrl+O</span>
+                <span className="rh-keycap">{settings.shortcuts.openFile}</span>
               </div>
               <div className="shortcuts-row">
                 <span>Save current file</span>
-                <span className="rh-keycap">Ctrl+S</span>
+                <span className="rh-keycap">{settings.shortcuts.save}</span>
               </div>
             </div>
           </div>

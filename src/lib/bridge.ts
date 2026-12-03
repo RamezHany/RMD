@@ -303,6 +303,7 @@ export interface PersistedAppSettings {
   wordWrap: boolean;
   lineNumbers: boolean;
   autosave: boolean;
+  shortcuts: Record<string, string>;
   setupCompleted: boolean;
   recentFiles: RecentFileEntry[];
 }
@@ -321,6 +322,7 @@ export const DEFAULT_PERSISTED_SETTINGS: PersistedAppSettings = {
   wordWrap: true,
   lineNumbers: true,
   autosave: true,
+  shortcuts: {},
   setupCompleted: false,
   recentFiles: [],
 };
@@ -329,6 +331,7 @@ function normalizePersistedSettings(raw: Partial<PersistedAppSettings> | null | 
   const merged: PersistedAppSettings = {
     ...DEFAULT_PERSISTED_SETTINGS,
     ...(raw ?? {}),
+    shortcuts: { ...(raw?.shortcuts ?? {}) },
     recentFiles: Array.isArray(raw?.recentFiles) ? raw!.recentFiles.slice(0, MAX_RECENT_FILES) : [],
   };
   const views = ["code", "write", "split", "read"] as const;

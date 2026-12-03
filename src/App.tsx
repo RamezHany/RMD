@@ -9,6 +9,7 @@ import { SettingsScreen } from "./screens/SettingsScreen";
 import { AboutScreen } from "./screens/AboutScreen";
 import { WelcomeScreen } from "./screens/WelcomeScreen";
 import { listenForNativeFileDrops } from "./lib/bridge";
+import { ShortcutAction, eventMatchesShortcut } from "./lib/shortcuts";
 
 function RmdShell() {
   const {
@@ -24,42 +25,126 @@ function RmdShell() {
     openPathFromDisk,
     closeTab,
     activeTab,
+    activeTabId,
     tabs,
+    selectTab,
     settingsReady,
+    settings,
+    openQuickLook,
+    closeQuickLook,
+    quickLookFile,
   } = useAppState();
 
   useEffect(() => {
-    // TODO(issue): Expand global shortcut manager with customizable bindings from Settings
-    const onKeyDown = (e: KeyboardEvent) => {
-      const mod = e.ctrlKey || e.metaKey;
-      if (!mod) return;
-
-      if (e.key.toLowerCase() === "o" && e.shiftKey) {
-        e.preventDefault();
-        void openFolderPicker();
-      } else if (e.key.toLowerCase() === "o") {
-        e.preventDefault();
-        void openLocalFilePicker();
-      } else if (e.key.toLowerCase() === "s" && e.shiftKey) {
-        e.preventDefault();
-        void saveActiveFileAs();
-      } else if (e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        void saveActiveFile();
-      } else if (e.key.toLowerCase() === "n") {
-        e.preventDefault();
-        createUntitledFile();
-      } else if (e.key === ",") {
-        e.preventDefault();
-        openSettingsAt("general");
-      } else if (e.shiftKey && e.key.toLowerCase() === "v") {
-        e.preventDefault();
-        setEditorMode("split");
-      } else if (e.key.toLowerCase() === "w" && activeTab) {
-        e.preventDefault();
-        void closeTab(activeTab.id);
+    const runAction = (action: ShortcutAction) => {
+      switch (action) {
+        case "openFile":
+          void openLocalFilePicker();
+          break;
+        case "openFolder":
+          void openFolderPicker();
+          break;
+        case "save":
+          void saveActiveFile();
+          break;
+        case "saveAs":
+          void saveActiveFileAs();
+          break;
+        case "newFile":
+          createUntitledFile();
+          break;
+        case "closeTab":
+          if (activeTab) void closeTab(activeTab.id);
+          break;
+        case "nextTab": {
+          if (tabs.length === 0) return;
+          const idx = Math.max(
+            0,
+            tabs.findIndex((tab) => tab.id === activeTabId)
+          );
+          const next = tabs[(idx + 1) % tabs.length];
+          selectTab(next.id);
+          break;
+        }
+        case "prevTab": {
+          if (tabs.length === 0) return;
+          const idx = Math.max(
+            0,
+            tabs.findIndex((tab) => tab.id === activeTabId)
+          );
+          const prev = tabs[(idx - 1 + tabs.length) % tabs.length];
+          selectTab(prev.id);
+          break;
+        }
+        case "modeCode":
+          setEditorMode("code");
+          break;
+        case "modeWrite":
+          setEditorMode("write");
+          break;
+        case "modeSplit":
+          setEditorMode("split");
+          break;
+        case "modeRead":
+          setEditorMode("read");
+          break;
+        case "quickLook":
+          openQuickLook();
+          break;
+        case "settings":
+          openSettingsAt("general");
+          break;
+        case "find":
+          // CodeMirror owns Ctrl+F when the editor is focused; still allow a global fallback event.
+          window.dispatchEvent(new CustomEvent("rmd://find-in-file"));
+          break;
+        default:
+          break;
       }
     };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && quickLookFile) {
+        e.preventDefault();
+        closeQuickLook();
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      const typingInField =
+        tag === "input" ||
+        tag === "textarea" ||
+        target?.isContentEditable ||
+        target?.closest?.(".ProseMirror");
+
+      for (const [action, chord] of Object.entries(settings.shortcuts) as Array<
+        [ShortcutAction, string]
+      >) {
+        if (!eventMatchesShortcut(e, chord)) continue;
+
+        // Let CodeMirror handle find when focused inside the editor host.
+        if (action === "find" && target?.closest?.(".codemirror-host")) {
+          return;
+        }
+
+        // Don't steal plain Space / printable chords while typing in fields,
+        // except chorded shortcuts that include Ctrl/Meta/Alt.
+        const chorded = /ctrl|meta|alt/i.test(chord);
+        if (typingInField && !chorded && action !== "quickLook") {
+          continue;
+        }
+        // Sidebar file rows handle Quick Look Space themselves.
+        if (action === "quickLook" && target?.closest?.(".file-row")) {
+          continue;
+        }
+
+        e.preventDefault();
+        runAction(action);
+        return;
+      }
+    };
+
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
@@ -72,6 +157,13 @@ function RmdShell() {
     setEditorMode,
     closeTab,
     activeTab,
+    activeTabId,
+    tabs,
+    selectTab,
+    settings.shortcuts,
+    openQuickLook,
+    closeQuickLook,
+    quickLookFile,
   ]);
 
   useEffect(() => {
