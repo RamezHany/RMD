@@ -1,4 +1,5 @@
 import StarterKit from "@tiptap/starter-kit";
+import HardBreak from "@tiptap/extension-hard-break";
 import Underline from "@tiptap/extension-underline";
 import Link from "@tiptap/extension-link";
 import Image from "@tiptap/extension-image";
@@ -12,16 +13,38 @@ import TaskItem from "@tiptap/extension-task-item";
 import { Markdown } from "tiptap-markdown";
 import { CodeHighlight } from "./highlight";
 
+// #53: keep soft newlines. breaks:true → hardBreak nodes; serialize as `\n` (not `\\\n`).
+// Docs: https://github.com/aguingand/tiptap-markdown#api
+const SoftBreakHardBreak = HardBreak.extend({
+  addStorage() {
+    return {
+      markdown: {
+        serialize(state: { write: (text: string) => void; inTable?: boolean }, node: { type: { name: string } }, parent: { childCount: number; child: (i: number) => { type: { name: string } } }, index: number) {
+          for (let i = index + 1; i < parent.childCount; i += 1) {
+            if (parent.child(i).type !== node.type) {
+              state.write(state.inTable ? "<br>" : "\n");
+              return;
+            }
+          }
+        },
+        parse: {},
+      },
+    };
+  },
+});
+
 export function createWriteEditorExtensions() {
   return [
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },
+      hardBreak: false,
       codeBlock: {
         HTMLAttributes: {
           class: "language-text",
         },
       },
     }),
+    SoftBreakHardBreak,
     Underline,
     Link.configure({
       openOnClick: false,
@@ -51,7 +74,7 @@ export function createWriteEditorExtensions() {
       html: true,
       transformPastedText: true,
       transformCopiedText: true,
-      breaks: false,
+      breaks: true,
     }),
   ];
 }
