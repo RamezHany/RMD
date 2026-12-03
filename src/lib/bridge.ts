@@ -312,7 +312,7 @@ export interface PersistedAppSettings {
 
 export const DEFAULT_PERSISTED_SETTINGS: PersistedAppSettings = {
   userName: "Ramez Hany",
-  workspaceFolder: "C:\\Users\\Ramez\\projects",
+  workspaceFolder: "",
   defaultView: "read",
   quickLookShortcut: "Space",
   setDefaultAppForMd: true,

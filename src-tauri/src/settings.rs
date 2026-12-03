@@ -45,7 +45,7 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             user_name: "Ramez Hany".into(),
-            workspace_folder: "C:\\Users\\Ramez\\projects".into(),
+            workspace_folder: String::new(),
             default_view: "read".into(),
             quick_look_shortcut: "Space".into(),
             set_default_app_for_md: true,

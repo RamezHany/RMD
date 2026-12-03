@@ -1,9 +1,5 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import {
-  SAMPLE_WORKSPACE_FILES,
-  WorkspaceFileNode,
-  flattenWorkspaceFiles,
-} from "../data/sampleWorkspace";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { WorkspaceFileNode } from "../data/sampleWorkspace";
 import {
   DEFAULT_PERSISTED_SETTINGS,
   FileWatcherEvent,
@@ -251,9 +247,6 @@ function isDirtyTab(tab: OpenDocumentTab): boolean {
 
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const initialRoute = useMemo(() => getInitialRouteFromUrl(), []);
-  const flatInitial = useMemo(() => flattenWorkspaceFiles(SAMPLE_WORKSPACE_FILES), []);
-  const readmeFile = flatInitial[0];
-  const guideFile = flatInitial.find((f) => f.id === "guide") ?? flatInitial[1];
 
   const [screen, setScreen] = useState<AppScreen>(initialRoute.screen);
   const [editorMode, setEditorMode] = useState<EditorMode>(initialRoute.mode);
@@ -261,57 +254,23 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<RmdSettings>(DEFAULT_SETTINGS);
   const [setupCompleted, setSetupCompleted] = useState(false);
   const [settingsReady, setSettingsReady] = useState(false);
-  const [files, setFiles] = useState<WorkspaceFileNode[]>(SAMPLE_WORKSPACE_FILES);
-  const [expandedDirs, setExpandedDirs] = useState<Record<string, boolean>>({ "docs-dir": true });
+  const [files, setFiles] = useState<WorkspaceFileNode[]>([]);
+  const [expandedDirs, setExpandedDirs] = useState<Record<string, boolean>>({});
   const [recentFiles, setRecentFiles] = useState<RecentFileEntry[]>([]);
   const [launchNotice, setLaunchNotice] = useState<string | null>(null);
   const [launchHandled, setLaunchHandled] = useState(false);
   const [fileConflict, setFileConflict] = useState<FileConflictState | null>(null);
   const [saveError, setSaveError] = useState<{ tabId: string; message: string } | null>(null);
 
-  const [tabs, setTabs] = useState<OpenDocumentTab[]>(() => [
-    {
-      id: readmeFile.id,
-      name: readmeFile.name,
-      path: readmeFile.path,
-      displayPath: readmeFile.displayPath,
-      content: readmeFile.content ?? "",
-      savedContent: readmeFile.content ?? "",
-      updatedAgo: readmeFile.updatedAgo ?? "just now",
-      readOnly: false,
-    },
-    {
-      id: guideFile.id,
-      name: guideFile.name,
-      path: guideFile.path,
-      displayPath: guideFile.displayPath,
-      content: guideFile.content ?? "",
-      savedContent: guideFile.content ?? "",
-      updatedAgo: guideFile.updatedAgo ?? "1d",
-      readOnly: false,
-    },
-  ]);
-  const [activeTabId, setActiveTabId] = useState<string | null>(readmeFile.id);
+  const [tabs, setTabs] = useState<OpenDocumentTab[]>([]);
+  const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [renderedHtml, setRenderedHtml] = useState<string>("");
   const [headings, setHeadings] = useState<HeadingItem[]>([]);
   const [wordCount, setWordCount] = useState<number>(0);
   const [cursor, setCursor] = useState<CursorPosition>({ line: 10, col: 24, lineCount: 24 });
   const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
   const [readingProgress, setReadingProgress] = useState<number>(38);
-  const [quickLookFile, setQuickLookFile] = useState<OpenDocumentTab | null>(() =>
-    initialRoute.quickLook
-      ? {
-          id: readmeFile.id,
-          name: readmeFile.name,
-          path: readmeFile.path,
-          displayPath: readmeFile.displayPath,
-          content: readmeFile.content ?? "",
-          savedContent: readmeFile.content ?? "",
-          updatedAgo: "2 h ago",
-          readOnly: false,
-        }
-      : null
-  );
+  const [quickLookFile, setQuickLookFile] = useState<OpenDocumentTab | null>(null);
 
   const activeTab = useMemo(
     () => tabs.find((t) => t.id === activeTabId) ?? null,
@@ -347,6 +306,22 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           setScreen("setup");
         } else if (initialRoute.screen === "setup" && persisted.setupCompleted) {
           setScreen("editor");
+        } else if (!hasCliTarget) {
+          // Load the real configured workspace instead of showing demo data.
+          if (restored.workspaceFolder.trim()) {
+            try {
+              const entries = (await listWorkspaceFiles(restored.workspaceFolder)) as RustWorkspaceEntry[];
+              if (cancelled) return;
+              setFiles(mapWorkspaceEntries(entries, restored.workspaceFolder.replace(/\\/g, "/")));
+              setExpandedDirs({});
+              setScreen("editor");
+            } catch {
+              setFiles([]);
+              setScreen("welcome");
+            }
+          } else {
+            setScreen("welcome");
+          }
         }
       }
 
@@ -417,6 +392,43 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setScreen("editor");
     persistSettings(settings, true, recentFiles);
   }, [persistSettings, recentFiles, settings]);
+
+  const filesRef = useRef(files);
+  filesRef.current = files;
+
+  const loadWorkspaceIntoState = useCallback((folder: string, entries: RustWorkspaceEntry[]) => {
+    setFiles(mapWorkspaceEntries(entries, folder.replace(/\\/g, "/")));
+    setExpandedDirs({});
+  }, []);
+
+  const loadFolderTree = useCallback(
+    async (folder: string) => {
+      const entries = (await listWorkspaceFiles(folder)) as RustWorkspaceEntry[];
+      loadWorkspaceIntoState(folder, entries);
+      updateSettings({ workspaceFolder: folder });
+      setScreen("editor");
+    },
+    [loadWorkspaceIntoState, updateSettings]
+  );
+
+  /** If no folder has been loaded yet, show the opened file's own folder. */
+  const ensureWorkspaceForFile = useCallback(
+    async (path: string) => {
+      if (filesRef.current.length > 0) return;
+      const normalized = path.replace(/\\/g, "/");
+      const separator = normalized.lastIndexOf("/");
+      if (separator <= 0) return;
+      const folder = normalized.slice(0, separator);
+      try {
+        const entries = (await listWorkspaceFiles(folder)) as RustWorkspaceEntry[];
+        loadWorkspaceIntoState(folder, entries);
+        updateSettings({ workspaceFolder: folder });
+      } catch {
+        // Untitled or virtual paths have no folder to list.
+      }
+    },
+    [loadWorkspaceIntoState, updateSettings]
+  );
 
   const trackRecent = useCallback(
     (path: string, name?: string) => {
@@ -514,9 +526,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           readOnly: opened.readOnly,
         });
         trackRecent(opened.path, opened.name);
+        void ensureWorkspaceForFile(opened.path);
       });
     },
-    [trackRecent, upsertTab]
+    [trackRecent, upsertTab, ensureWorkspaceForFile]
   );
 
   const openDroppedFile = useCallback(
@@ -537,7 +550,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         trackRecent(path, name);
       }
     },
-    [trackRecent, upsertTab]
+    [trackRecent, upsertTab, ensureWorkspaceForFile]
   );
 
   const openPathFromDisk = useCallback(
@@ -554,8 +567,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         readOnly: opened.readOnly,
       });
       trackRecent(opened.path, opened.name);
+      void ensureWorkspaceForFile(opened.path);
     },
-    [trackRecent, upsertTab]
+    [trackRecent, upsertTab, ensureWorkspaceForFile]
   );
 
   const openLocalFilePicker = useCallback(async () => {
@@ -572,19 +586,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       readOnly: opened.readOnly,
     });
     trackRecent(opened.path, opened.name);
-  }, [trackRecent, upsertTab]);
-
-  const loadFolderTree = useCallback(
-    async (folder: string) => {
-      const entries = (await listWorkspaceFiles(folder)) as RustWorkspaceEntry[];
-      const mapped = mapWorkspaceEntries(entries, folder.replace(/\\/g, "/"));
-      setFiles(mapped);
-      setExpandedDirs({});
-      updateSettings({ workspaceFolder: folder });
-      setScreen("editor");
-    },
-    [updateSettings]
-  );
+    void ensureWorkspaceForFile(opened.path);
+  }, [trackRecent, upsertTab, ensureWorkspaceForFile]);
 
   const openFolderPicker = useCallback(async () => {
     const folder = await openFolderDialog();
@@ -630,6 +633,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         setActiveTabId(tab.id);
         setScreen("editor");
         trackRecent(opened.path, opened.name);
+        void ensureWorkspaceForFile(opened.path);
         if (target.quick_look || target.kind === "quick_look") {
           setQuickLookFile(tab);
         }
@@ -638,7 +642,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         setScreen("welcome");
       }
     },
-    [loadFolderTree, settings.defaultView, trackRecent]
+    [loadFolderTree, settings.defaultView, trackRecent, ensureWorkspaceForFile]
   );
 
   useEffect(() => {
