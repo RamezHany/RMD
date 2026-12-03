@@ -38,6 +38,41 @@ pub fn set_markdown_file_association(enabled: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// Tell Windows about an opened document so it appears in the taskbar jump
+/// list's Recent category. This is a local shell call, not a network request.
+#[tauri::command]
+pub fn register_recent_document(path: String) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        let mut script = String::from(
+            r#"
+$ErrorActionPreference = 'Stop'
+if (-not ("RmdRecentDocs" -as [type])) {
+  Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class RmdRecentDocs {
+  [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+  public static extern void SHAddToRecentDocs(uint flags, string path);
+}
+"@
+}
+"#,
+        );
+        script.push_str(&format!(
+            "[RmdRecentDocs]::SHAddToRecentDocs(2, {})\n",
+            ps_quote(&path)
+        ));
+        return run_powershell(&script, "register recent document");
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = path;
+        Ok(())
+    }
+}
+
 /// Quote a value for a PowerShell single-quoted string (only `'` needs doubling).
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 fn ps_quote(value: &str) -> String {
