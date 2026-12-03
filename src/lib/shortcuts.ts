@@ -69,22 +69,50 @@ function normalizeKeyToken(token: string): string {
   return t;
 }
 
+/** Physical-key token for a `KeyboardEvent.code` (independent of keyboard layout). */
+export function keyTokenFromCode(code: string): string | null {
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+  if (/^Digit[0-9]$/.test(code) || /^Numpad[0-9]$/.test(code)) return code.slice(-1);
+  if (/^F\d+$/.test(code)) return code.toUpperCase();
+  const named: Record<string, string> = {
+    Space: "Space",
+    Enter: "Enter",
+    NumpadEnter: "Enter",
+    Escape: "Esc",
+    Tab: "Tab",
+    Backspace: "Backspace",
+    Delete: "Delete",
+    ArrowUp: "Up",
+    ArrowDown: "Down",
+    ArrowLeft: "Left",
+    ArrowRight: "Right",
+    Comma: ",",
+    Period: ".",
+    Slash: "/",
+    Semicolon: ";",
+    Quote: "'",
+    Backquote: "`",
+    Minus: "-",
+    Equal: "=",
+    BracketLeft: "[",
+    BracketRight: "]",
+    Backslash: "\\",
+    IntlBackslash: "\\",
+  };
+  return named[code] ?? null;
+}
+
 export function formatShortcutEvent(e: KeyboardEvent): string {
   const parts: string[] = [];
   if (e.ctrlKey || e.metaKey) parts.push("Ctrl");
   if (e.altKey) parts.push("Alt");
   if (e.shiftKey) parts.push("Shift");
 
-  let key = e.key;
-  if (key === " ") key = "Space";
-  else if (key === "Escape") key = "Esc";
-  else if (key === "Tab") key = "Tab";
-  else if (key.length === 1) key = key.toUpperCase();
-  else if (key.startsWith("Arrow")) key = key.slice(5);
-  else if (/^F\d+$/i.test(key)) key = key.toUpperCase();
+  // Prefer the physical key so an Arabic layout records KeyA as "A", not a fatha.
+  const key = keyTokenFromCode(e.code) ?? e.key;
 
   const isModifierOnly = ["Control", "Meta", "Alt", "Shift"].includes(e.key);
-  if (!isModifierOnly) {
+  if (!isModifierOnly && key) {
     parts.push(key);
   }
   return parts.join("+");
@@ -107,7 +135,8 @@ export function eventMatchesShortcut(e: KeyboardEvent, chord: string): boolean {
 
   const eventKey = normalizeKeyToken(e.key === " " ? "space" : e.key);
   const eventCode = normalizeKeyToken(e.code.replace(/^Key/, "").replace(/^Digit/, ""));
-  return eventKey === keyToken || eventCode === keyToken;
+  const physicalKey = normalizeKeyToken(keyTokenFromCode(e.code) ?? e.code);
+  return eventKey === keyToken || eventCode === keyToken || physicalKey === keyToken;
 }
 
 export function findShortcutConflicts(

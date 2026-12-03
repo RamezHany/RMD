@@ -1,6 +1,7 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { DEFAULT_SHORTCUTS } from "./shortcuts";
 import { ask, message, open, save } from "@tauri-apps/plugin-dialog";
 
 export interface HeadingItem {
@@ -351,6 +352,18 @@ function normalizePersistedSettings(raw: Partial<PersistedAppSettings> | null | 
     merged.previewTheme = "light";
   }
   if (typeof merged.sidebarOpen !== "boolean") merged.sidebarOpen = true;
+  // Bindings recorded by older builds on a non-Latin layout contain layout-specific
+  // characters. Reset those to defaults; new recordings use physical key codes.
+  const hasNonAscii = (value: string) => /[^\x00-\x7F]/.test(value);
+  if (hasNonAscii(merged.quickLookShortcut)) {
+    merged.quickLookShortcut = DEFAULT_SHORTCUTS.quickLook;
+  }
+  for (const [action, chord] of Object.entries(merged.shortcuts)) {
+    if (hasNonAscii(chord)) {
+      merged.shortcuts[action] =
+        DEFAULT_SHORTCUTS[action as keyof typeof DEFAULT_SHORTCUTS] ?? DEFAULT_SHORTCUTS.quickLook;
+    }
+  }
   return merged;
 }
 

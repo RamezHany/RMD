@@ -28,6 +28,7 @@ export function TitleBar() {
     openQuickLook,
     toggleSidebar,
     openSettingsAt,
+    settings,
   } = useAppState();
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -152,7 +153,7 @@ export function TitleBar() {
               }}
             >
               <span>Quick Look</span>
-              <span className="app-menu-shortcut">Space</span>
+              <span className="app-menu-shortcut">{settings.shortcuts.quickLook}</span>
             </button>
             <button
               type="button"
@@ -308,7 +309,7 @@ export function TitleBar() {
                 <button
                   type="button"
                   className="icon-action-btn"
-                  title="Quick Look (Space on selected file)"
+                  title={`Quick Look (${settings.shortcuts.quickLook} on selected file)`}
                   onClick={() => openQuickLook()}
                 >
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
