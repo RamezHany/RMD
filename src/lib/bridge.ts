@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, open, save } from "@tauri-apps/plugin-dialog";
 
@@ -429,6 +430,34 @@ export async function listenForNativeFileDrops(
     }
   });
   return unlisten;
+}
+
+export type LaunchKind = "none" | "file" | "folder" | "quick_look";
+
+export interface LaunchTarget {
+  kind: LaunchKind;
+  path: string | null;
+  exists: boolean;
+  error: string | null;
+  quick_look: boolean;
+}
+
+export async function getLaunchTarget(): Promise<LaunchTarget> {
+  if (!isTauriRuntime()) {
+    return { kind: "none", path: null, exists: false, error: null, quick_look: false };
+  }
+  return invoke<LaunchTarget>("get_launch_target");
+}
+
+export async function listenForLaunchTargets(
+  onTarget: (target: LaunchTarget) => void
+): Promise<() => void> {
+  if (!isTauriRuntime()) {
+    return () => undefined;
+  }
+  return listen<LaunchTarget>("rmd://open-launch-target", (event) => {
+    onTarget(event.payload);
+  });
 }
 
 export async function performWindowAction(action: "minimize" | "maximize" | "close"): Promise<void> {

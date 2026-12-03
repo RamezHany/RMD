@@ -1,11 +1,13 @@
+mod launch;
 mod markdown;
 mod watcher;
 
+use launch::{parse_env_launch_args, parse_launch_args, LaunchState, LaunchTarget};
 use markdown::{render_markdown_to_html, RenderedMarkdown};
 use serde::Serialize;
 use std::fs;
-use std::path::Path;
-use tauri::{AppHandle, State};
+use std::path::{Path, PathBuf};
+use tauri::{AppHandle, Emitter, Manager, State};
 use watcher::{watch_single_file, FileWatcherState};
 
 #[derive(Debug, Serialize)]
@@ -146,11 +148,31 @@ fn watch_file(
     watch_single_file(app, &state, &path)
 }
 
+#[tauri::command]
+fn get_launch_target(state: State<'_, LaunchState>) -> LaunchTarget {
+    state
+        .target
+        .lock()
+        .map(|guard| guard.clone())
+        .unwrap_or_else(|_| LaunchTarget::none())
+}
+
 pub fn run() {
-    // TODO(issue): Parse CLI args (`rmd file.md`), load persisted settings from app config dir,
+    // TODO(issue): Load persisted settings from app config dir,
     // register Quick Look global shortcut / dedicated window, and handle OS file associations.
+    let initial_launch = parse_env_launch_args();
+
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            let cwd_path = PathBuf::from(&cwd);
+            let target = parse_launch_args(&argv, &cwd_path);
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_focus();
+            }
+            let _ = app.emit("rmd://open-launch-target", target);
+        }))
         .plugin(tauri_plugin_dialog::init())
+        .manage(LaunchState::new(initial_launch))
         .manage(FileWatcherState::default())
         .invoke_handler(tauri::generate_handler![
             render_markdown,
@@ -158,7 +180,8 @@ pub fn run() {
             write_file,
             create_file,
             list_workspace_files,
-            watch_file
+            watch_file,
+            get_launch_target
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

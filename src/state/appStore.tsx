@@ -6,10 +6,13 @@ import {
 } from "../data/sampleWorkspace";
 import {
   HeadingItem,
+  LaunchTarget,
   RecentFileEntry,
   confirmDiscardChanges,
   createMarkdownFile,
+  getLaunchTarget,
   listWorkspaceFiles,
+  listenForLaunchTargets,
   loadRecentFiles,
   openFileDialog,
   openFolderDialog,
@@ -97,6 +100,9 @@ interface AppStateContextValue {
   openQuickLook: (file?: WorkspaceFileNode) => void;
   closeQuickLook: () => void;
   openSettingsAt: (section: SettingsSection) => void;
+  launchNotice: string | null;
+  clearLaunchNotice: () => void;
+  applyLaunchTarget: (target: LaunchTarget) => Promise<void>;
 }
 
 const DEFAULT_SETTINGS: RmdSettings = {
@@ -177,6 +183,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [files, setFiles] = useState<WorkspaceFileNode[]>(SAMPLE_WORKSPACE_FILES);
   const [expandedDirs, setExpandedDirs] = useState<Record<string, boolean>>({ "docs-dir": true });
   const [recentFiles, setRecentFiles] = useState<RecentFileEntry[]>(() => loadRecentFiles());
+  const [launchNotice, setLaunchNotice] = useState<string | null>(null);
+  const [launchHandled, setLaunchHandled] = useState(false);
 
   const [tabs, setTabs] = useState<OpenDocumentTab[]>(() => [
     {
@@ -379,16 +387,104 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setRecentFiles(rememberRecentFile(opened.path, opened.name));
   }, [upsertTab]);
 
+  const loadFolderTree = useCallback(
+    async (folder: string) => {
+      const entries = (await listWorkspaceFiles(folder)) as RustWorkspaceEntry[];
+      const mapped = mapWorkspaceEntries(entries, folder.replace(/\\/g, "/"));
+      setFiles(mapped);
+      setExpandedDirs({});
+      updateSettings({ workspaceFolder: folder });
+      setScreen("editor");
+    },
+    [updateSettings]
+  );
+
   const openFolderPicker = useCallback(async () => {
     const folder = await openFolderDialog();
     if (!folder) return;
-    const entries = (await listWorkspaceFiles(folder)) as RustWorkspaceEntry[];
-    const mapped = mapWorkspaceEntries(entries, folder.replace(/\\/g, "/"));
-    setFiles(mapped);
-    setExpandedDirs({});
-    updateSettings({ workspaceFolder: folder });
-    setScreen("editor");
-  }, [updateSettings]);
+    await loadFolderTree(folder);
+  }, [loadFolderTree]);
+
+  const applyLaunchTarget = useCallback(
+    async (target: LaunchTarget) => {
+      if (target.kind === "none" || !target.path) {
+        return;
+      }
+      if (!target.exists) {
+        setLaunchNotice(target.error ?? `Path not found: ${target.path}`);
+        setScreen("welcome");
+        setTabs([]);
+        setActiveTabId(null);
+        return;
+      }
+      setLaunchNotice(null);
+      setEditorMode(settings.defaultView);
+      if (target.kind === "folder") {
+        await loadFolderTree(target.path);
+        return;
+      }
+      try {
+        const opened = await readMarkdownFile(target.path);
+        const tab: OpenDocumentTab = {
+          id: opened.path,
+          name: opened.name,
+          path: opened.path,
+          displayPath: opened.path.replace(/\\/g, "/").replace(/\/[^/]+$/, "") || opened.path,
+          content: opened.content,
+          savedContent: opened.content,
+          updatedAgo: "just now",
+        };
+        setTabs((prev) => {
+          const existing = prev.find((item) => item.path === tab.path);
+          if (existing) return prev;
+          return [...prev.filter((item) => !item.path.startsWith("sample://")), tab];
+        });
+        setActiveTabId(tab.id);
+        setScreen("editor");
+        setRecentFiles(rememberRecentFile(opened.path, opened.name));
+        if (target.quick_look || target.kind === "quick_look") {
+          setQuickLookFile(tab);
+        }
+      } catch (err) {
+        setLaunchNotice(err instanceof Error ? err.message : String(err));
+        setScreen("welcome");
+      }
+    },
+    [loadFolderTree, settings.defaultView]
+  );
+
+  useEffect(() => {
+    if (launchHandled) return;
+    let cancelled = false;
+    void getLaunchTarget().then(async (target) => {
+      if (cancelled) return;
+      setLaunchHandled(true);
+      if (target.kind !== "none") {
+        await applyLaunchTarget(target);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [applyLaunchTarget, launchHandled]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void listenForLaunchTargets((target) => {
+      void applyLaunchTarget(target);
+    }).then((stop) => {
+      if (disposed) {
+        stop();
+        return;
+      }
+      unlisten = stop;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [applyLaunchTarget]);
 
   const openRecentFile = useCallback(
     async (entry: RecentFileEntry) => {
@@ -495,6 +591,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const clearLaunchNotice = useCallback(() => setLaunchNotice(null), []);
+
   const value: AppStateContextValue = {
     screen,
     setScreen,
@@ -536,6 +634,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     openQuickLook,
     closeQuickLook,
     openSettingsAt,
+    launchNotice,
+    clearLaunchNotice,
+    applyLaunchTarget,
   };
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
