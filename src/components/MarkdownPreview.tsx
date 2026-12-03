@@ -1,4 +1,5 @@
-import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
+import { forwardRef, useImperativeHandle, useMemo, useRef, type MouseEvent } from "react";
+import { confirmOpenExternalUrl, openExternalUrl } from "../lib/bridge";
 
 export interface MarkdownPreviewHandle {
   scrollToHeading: (id: string) => void;
@@ -61,11 +62,32 @@ export const MarkdownPreview = forwardRef<MarkdownPreviewHandle, MarkdownPreview
       onScrollProgress(Math.round((el.scrollTop / maxScroll) * 100));
     };
 
+    const handleClick = (e: MouseEvent<HTMLDivElement>) => {
+      const anchor = (e.target as HTMLElement).closest("a[href]");
+      if (!anchor) return;
+      const href = anchor.getAttribute("href") ?? "";
+      if (/^https?:\/\//i.test(href)) {
+        e.preventDefault();
+        void (async () => {
+          if (await confirmOpenExternalUrl(href)) await openExternalUrl(href);
+        })();
+        return;
+      }
+      if (href.startsWith("#") && href.length > 1) {
+        e.preventDefault();
+        const target = containerRef.current?.querySelector<HTMLElement>(
+          `[id="${CSS.escape(href.slice(1))}"]`
+        );
+        target?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    };
+
     return (
       <div
         ref={containerRef}
         className={`markdown-paper markdown-paper--${variant}`}
         onScroll={handleScroll}
+        onClick={handleClick}
       >
         <div dangerouslySetInnerHTML={{ __html: renderedWithMeta }} />
         {truncated && (
