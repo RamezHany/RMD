@@ -236,6 +236,7 @@ fn html_text_is_rtl(fragment: &str) -> bool {
 /// so the preview CSS can honour them.
 fn preserve_table_alignment(html: &str) -> String {
     html.replace(" style=\"text-align: left\"", " data-align=\"left\"")
+        .replace(" style=\"text-align: center\"", " data-align=\"center\"")
         .replace(" style=\"text-align: right\"", " data-align=\"right\"")
 }
 
@@ -498,9 +499,10 @@ mod tests {
     #[test]
     fn keeps_explicit_table_alignment_and_defaults_unaligned_to_start() {
         let aligned = render_markdown_to_html(
-            "| Name | Value |\n| --- | ---: |\n| rmd | 1 |\n",
+            "| Name | Value | State |\n| --- | ---: | :---: |\n| rmd | 1 | ok |\n",
         );
         assert!(aligned.html.contains("data-align=\"right\""), "{}", aligned.html);
+        assert!(aligned.html.contains("data-align=\"center\""), "{}", aligned.html);
         let plain = render_markdown_to_html("| Name | Value |\n| --- | --- |\n| rmd | 1 |\n");
         assert!(!plain.html.contains("data-align"), "{}", plain.html);
     }

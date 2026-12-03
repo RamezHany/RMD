@@ -206,6 +206,11 @@
   text-align: left;
 }
 
+.markdown-paper th[data-align="center"],
+.markdown-paper td[data-align="center"] {
+  text-align: center;
+}
+
 .markdown-paper th[data-align="right"],
 .markdown-paper td[data-align="right"] {
   text-align: right;
