@@ -16,10 +16,8 @@ export function StatusBar() {
   if (screen === "settings") {
     return (
       <footer className="statusbar">
-        <span>
-          Ln {cursor.line}, Col {cursor.col} · UTF-8 · Markdown · {cursor.lineCount} lines
-        </span>
-        <span>RMD v{__RMD_VERSION__}</span>
+        <span>Settings · RMD v{__RMD_VERSION__}</span>
+        <span>Offline · no AI</span>
       </footer>
     );
   }

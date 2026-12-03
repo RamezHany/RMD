@@ -139,6 +139,7 @@ export function SettingsScreen() {
                 <button
                   type="button"
                   role="switch"
+                  aria-label="Set RMD as the default app for .md files"
                   aria-checked={settings.setDefaultAppForMd}
                   className={`rh-switch ${settings.setDefaultAppForMd ? "rh-switch--on" : ""}`}
                   onClick={() =>
@@ -154,6 +155,7 @@ export function SettingsScreen() {
                 <button
                   type="button"
                   role="switch"
+                  aria-label="Run in the background"
                   aria-checked={settings.runInBackground}
                   className={`rh-switch ${settings.runInBackground ? "rh-switch--on" : ""}`}
                   onClick={() =>
@@ -169,6 +171,7 @@ export function SettingsScreen() {
                 <button
                   type="button"
                   role="switch"
+                  aria-label="Launch RMD at login"
                   aria-checked={settings.launchAtLogin}
                   className={`rh-switch ${settings.launchAtLogin ? "rh-switch--on" : ""}`}
                   onClick={() => updateSettings({ launchAtLogin: !settings.launchAtLogin })}
@@ -214,6 +217,7 @@ export function SettingsScreen() {
                 <button
                   type="button"
                   role="switch"
+                  aria-label="Wrap long lines in Code and Split modes"
                   aria-checked={settings.wordWrap}
                   className={`rh-switch ${settings.wordWrap ? "rh-switch--on" : ""}`}
                   onClick={() => updateSettings({ wordWrap: !settings.wordWrap })}
@@ -226,6 +230,7 @@ export function SettingsScreen() {
                 <button
                   type="button"
                   role="switch"
+                  aria-label="Show line numbers in gutter"
                   aria-checked={settings.lineNumbers}
                   className={`rh-switch ${settings.lineNumbers ? "rh-switch--on" : ""}`}
                   onClick={() => updateSettings({ lineNumbers: !settings.lineNumbers })}
@@ -238,6 +243,7 @@ export function SettingsScreen() {
                 <button
                   type="button"
                   role="switch"
+                  aria-label="Autosave changes while editing"
                   aria-checked={settings.autosave}
                   className={`rh-switch ${settings.autosave ? "rh-switch--on" : ""}`}
                   onClick={() => updateSettings({ autosave: !settings.autosave })}

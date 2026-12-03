@@ -142,6 +142,7 @@ export function SetupScreen() {
                 <button
                   type="button"
                   role="switch"
+                  aria-label="Set RMD as the default app for .md files"
                   aria-checked={settings.setDefaultAppForMd}
                   className={`rh-switch ${settings.setDefaultAppForMd ? "rh-switch--on" : ""}`}
                   onClick={() =>
@@ -157,6 +158,7 @@ export function SetupScreen() {
                 <button
                   type="button"
                   role="switch"
+                  aria-label="Run in the background"
                   aria-checked={settings.runInBackground}
                   className={`rh-switch ${settings.runInBackground ? "rh-switch--on" : ""}`}
                   onClick={() =>
@@ -172,6 +174,7 @@ export function SetupScreen() {
                 <button
                   type="button"
                   role="switch"
+                  aria-label="Launch RMD at login"
                   aria-checked={settings.launchAtLogin}
                   className={`rh-switch ${settings.launchAtLogin ? "rh-switch--on" : ""}`}
                   onClick={() => updateSettings({ launchAtLogin: !settings.launchAtLogin })}
