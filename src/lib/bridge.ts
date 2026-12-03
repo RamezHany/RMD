@@ -751,6 +751,18 @@ export async function performWindowAction(action: "minimize" | "maximize" | "clo
   }
 }
 
+/** Confirm before handing an explicitly clicked link to the system browser. */
+export async function confirmOpenExternalUrl(url: string): Promise<boolean> {
+  const text = `Open this link in your browser?\n${url}`;
+  if (!isTauriRuntime()) return window.confirm(text);
+  return ask(text, {
+    title: "Open external link",
+    kind: "info",
+    okLabel: "Open in browser",
+    cancelLabel: "Cancel",
+  });
+}
+
 export async function openExternalUrl(url: string): Promise<void> {
   if (isTauriRuntime()) {
     const { openUrl } = await import("@tauri-apps/plugin-opener");
