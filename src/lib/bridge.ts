@@ -15,6 +15,9 @@ export interface RenderedMarkdown {
   headings: HeadingItem[];
   word_count: number;
   line_count: number;
+  truncated: boolean;
+  total_lines: number;
+  rendered_lines: number;
 }
 
 export interface OpenedFileResult {
@@ -229,6 +232,9 @@ export function renderMarkdownOfflineFallback(source: string): RenderedMarkdown 
     headings,
     word_count: wordCount,
     line_count: lines.length,
+    truncated: false,
+    total_lines: lines.length,
+    rendered_lines: lines.length,
   };
 }
 
@@ -263,12 +269,14 @@ function rewriteLocalImageSources(html: string): string {
 
 export async function renderMarkdown(
   source: string,
-  documentPath?: string | null
+  documentPath?: string | null,
+  maxLines?: number
 ): Promise<RenderedMarkdown> {
   if (isTauriRuntime()) {
     const rendered = await invoke<RenderedMarkdown>("render_markdown", {
       source,
       baseDir: documentBaseDir(documentPath),
+      maxLines: maxLines ?? null,
     });
     return {
       ...rendered,

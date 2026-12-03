@@ -6,7 +6,7 @@ mod settings;
 mod watcher;
 
 use launch::{parse_env_launch_args, parse_launch_args, LaunchState, LaunchTarget};
-use markdown::{render_markdown_to_html_with_base, RenderedMarkdown};
+use markdown::{render_markdown_chunk, render_markdown_to_html_with_base, RenderedMarkdown};
 use quicklook::QuickLookState;
 use serde::Serialize;
 use std::fs;
@@ -45,12 +45,19 @@ pub struct WorkspaceEntry {
 }
 
 #[tauri::command]
-fn render_markdown(source: String, base_dir: Option<String>) -> RenderedMarkdown {
+fn render_markdown(
+    source: String,
+    base_dir: Option<String>,
+    max_lines: Option<usize>,
+) -> RenderedMarkdown {
     let dir = base_dir
         .as_deref()
         .map(Path::new)
         .filter(|p| !p.as_os_str().is_empty());
-    render_markdown_to_html_with_base(&source, dir)
+    match max_lines {
+        Some(limit) if limit > 0 => render_markdown_chunk(&source, dir, limit),
+        _ => render_markdown_to_html_with_base(&source, dir),
+    }
 }
 
 #[tauri::command]

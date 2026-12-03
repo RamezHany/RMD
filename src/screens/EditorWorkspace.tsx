@@ -17,6 +17,10 @@ export function EditorWorkspace() {
     setCursor,
     wordCount,
     setReadingProgress,
+    previewTruncated,
+    previewRenderedLines,
+    previewTotalLines,
+    showMorePreview,
   } = useAppState();
 
   const codeEditorRef = useRef<CodeEditorHandle>(null);
@@ -78,6 +82,10 @@ export function EditorWorkspace() {
               variant="read"
               metaLine={`${docName} · ${minutesRead} min read · Updated today`}
               onScrollProgress={setReadingProgress}
+              truncated={previewTruncated}
+              renderedLines={previewRenderedLines}
+              totalLines={previewTotalLines}
+              onShowMore={showMorePreview}
             />
           </div>
         </div>
@@ -137,6 +145,10 @@ export function EditorWorkspace() {
               ref={previewRef}
               html={renderedHtml}
               variant="split"
+              truncated={previewTruncated}
+              renderedLines={previewRenderedLines}
+              totalLines={previewTotalLines}
+              onShowMore={showMorePreview}
             />
           </div>
         </div>

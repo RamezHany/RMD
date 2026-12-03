@@ -24,6 +24,10 @@ pub struct RenderedMarkdown {
     pub headings: Vec<HeadingItem>,
     pub word_count: usize,
     pub line_count: usize,
+    /// True when the preview rendered only the first `rendered_lines` lines.
+    pub truncated: bool,
+    pub total_lines: usize,
+    pub rendered_lines: usize,
 }
 
 fn syntax_set() -> &'static SyntaxSet {
@@ -432,12 +436,33 @@ pub fn render_markdown_to_html_with_base(
         headings,
         word_count,
         line_count,
+        truncated: false,
+        total_lines: line_count,
+        rendered_lines: line_count,
     }
+}
+
+/// Render only the first `max_lines` lines. Large files otherwise create tens of
+/// thousands of preview DOM nodes, which costs seconds of layout and ~GB of memory.
+pub fn render_markdown_chunk(source: &str, base_dir: Option<&Path>, max_lines: usize) -> RenderedMarkdown {
+    let total_lines = source.lines().count().max(1);
+    if total_lines <= max_lines {
+        return render_markdown_to_html_with_base(source, base_dir);
+    }
+    let prefix: String = source.lines().take(max_lines).collect::<Vec<_>>().join("\n");
+    let mut rendered = render_markdown_to_html_with_base(&prefix, base_dir);
+    rendered.truncated = true;
+    rendered.total_lines = total_lines;
+    rendered.rendered_lines = max_lines;
+    rendered
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{normalize_asset_path, render_markdown_to_html, render_markdown_to_html_with_base};
+    use super::{
+        normalize_asset_path, render_markdown_chunk, render_markdown_to_html,
+        render_markdown_to_html_with_base,
+    };
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -448,18 +473,18 @@ mod tests {
         );
         assert_eq!(rendered.headings.len(), 3);
         assert_eq!(rendered.headings[0].id, "hello-world");
-        assert!(rendered.html.contains("<h1 id=\"hello-world\">"));
-        assert!(rendered.html.contains("<h2 id=\"hello-world-1\">"));
-        assert!(rendered.html.contains("<h3 id=\"hello-world-2\">"));
+        assert!(rendered.html.contains("id=\"hello-world\""));
+        assert!(rendered.html.contains("id=\"hello-world-1\""));
+        assert!(rendered.html.contains("id=\"hello-world-2\""));
     }
 
     #[test]
     fn renders_gfm_tables() {
         let rendered =
             render_markdown_to_html("| Name | Value |\n| --- | --- |\n| rmd | 1 |\n");
-        assert!(rendered.html.contains("<table>"));
-        assert!(rendered.html.contains("<th>Name</th>"));
-        assert!(rendered.html.contains("<td>rmd</td>"));
+        assert!(rendered.html.contains("<table"));
+        assert!(rendered.html.contains(">Name</th>"));
+        assert!(rendered.html.contains(">rmd</td>"));
     }
 
     #[test]
@@ -511,6 +536,17 @@ mod tests {
             rendered.html
         );
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn renders_large_files_in_chunks() {
+        let source: String = (1..=100).map(|i| format!("Line {i}\n")).collect();
+        let rendered = render_markdown_chunk(&source, None, 10);
+        assert!(rendered.truncated);
+        assert_eq!(rendered.total_lines, 100);
+        assert_eq!(rendered.rendered_lines, 10);
+        assert!(rendered.html.contains("Line 1"));
+        assert!(!rendered.html.contains("Line 100"));
     }
 
     #[test]

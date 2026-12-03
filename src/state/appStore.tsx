@@ -118,6 +118,10 @@ interface AppStateContextValue {
   setActiveHeadingId: (id: string | null) => void;
   readingProgress: number;
   setReadingProgress: (pct: number) => void;
+  previewTruncated: boolean;
+  previewRenderedLines: number;
+  previewTotalLines: number;
+  showMorePreview: () => void;
   quickLookFile: OpenDocumentTab | null;
   openQuickLook: (file?: WorkspaceFileNode) => void;
   closeQuickLook: () => void;
@@ -198,6 +202,8 @@ function urlForcesScreen(): boolean {
 
 const AppStateContext = createContext<AppStateContextValue | null>(null);
 
+const PREVIEW_CHUNK_LINES = 2000;
+
 type RustWorkspaceEntry = {
   name: string;
   path: string;
@@ -270,6 +276,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [cursor, setCursor] = useState<CursorPosition>({ line: 10, col: 24, lineCount: 24 });
   const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
   const [readingProgress, setReadingProgress] = useState<number>(38);
+  const [previewLineLimit, setPreviewLineLimit] = useState(PREVIEW_CHUNK_LINES);
+  const [previewTruncated, setPreviewTruncated] = useState(false);
+  const [previewRenderedLines, setPreviewRenderedLines] = useState(0);
+  const [previewTotalLines, setPreviewTotalLines] = useState(0);
   const [quickLookFile, setQuickLookFile] = useState<OpenDocumentTab | null>(null);
 
   const activeTab = useMemo(
@@ -333,21 +343,42 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, [initialRoute.screen]);
 
   useEffect(() => {
+    setPreviewLineLimit(PREVIEW_CHUNK_LINES);
+  }, [activeTab?.id]);
+
+  useEffect(() => {
     let cancelled = false;
     const content = activeTab?.content ?? "";
-    renderMarkdown(content, activeTab?.path).then((result) => {
-      if (cancelled) return;
-      setRenderedHtml(result.html);
-      setHeadings(result.headings);
-      setWordCount(result.word_count);
-      if (result.headings.length > 0 && !activeHeadingId) {
-        setActiveHeadingId(result.headings[0].id);
-      }
-    });
+    // Debounce the Rust render so fast typing does not re-render a 1 MB document
+    // on every keystroke. Large files get a longer pause than normal notes.
+    const delay = content.length > 200_000 ? 250 : 60;
+    const handle = window.setTimeout(() => {
+      void renderMarkdown(content, activeTab?.path, previewLineLimit)
+        .then((result) => {
+          if (cancelled) return;
+          setRenderedHtml(result.html);
+          setHeadings(result.headings);
+          setWordCount(result.word_count);
+          setPreviewTruncated(result.truncated);
+          setPreviewRenderedLines(result.rendered_lines);
+          setPreviewTotalLines(result.total_lines);
+          if (result.headings.length > 0 && !activeHeadingId) {
+            setActiveHeadingId(result.headings[0].id);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setRenderedHtml("");
+        });
+    }, delay);
     return () => {
       cancelled = true;
+      window.clearTimeout(handle);
     };
-  }, [activeTab?.content]);
+  }, [activeTab?.content, activeTab?.path, previewLineLimit]);
+
+  const showMorePreview = useCallback(() => {
+    setPreviewLineLimit((prev) => prev + PREVIEW_CHUNK_LINES);
+  }, []);
 
   const updateSettings = useCallback(
     (patch: Partial<RmdSettings>) => {
@@ -395,6 +426,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const filesRef = useRef(files);
   filesRef.current = files;
+  const tabsRef = useRef(tabs);
+  tabsRef.current = tabs;
 
   const loadWorkspaceIntoState = useCallback((folder: string, entries: RustWorkspaceEntry[]) => {
     setFiles(mapWorkspaceEntries(entries, folder.replace(/\\/g, "/")));
@@ -714,7 +747,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const handleWatcherEvent = useCallback(
     async (event: FileWatcherEvent) => {
-      const tab = tabs.find((item) => pathsMatch(item.path, event.path));
+      const tab = tabsRef.current.find((item) => pathsMatch(item.path, event.path));
       if (!tab) return;
 
       if (event.kind === "Removed") {
@@ -761,7 +794,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         kind: "Modified",
       });
     },
-    [pathsMatch, tabs]
+    [pathsMatch]
   );
 
   const resolveFileConflict = useCallback(
@@ -806,12 +839,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [closeTab, fileConflict, tabs]
   );
 
+  const watchedPathsKey = tabs
+    .map((tab) => tab.path)
+    .filter((path) => !path.startsWith("sample://") && !path.startsWith("untitled://"))
+    .join("\n");
+
   useEffect(() => {
-    const paths = tabs
-      .map((tab) => tab.path)
-      .filter((path) => !path.startsWith("sample://") && !path.startsWith("untitled://"));
-    void watchOpenFiles(paths);
-  }, [tabs]);
+    void watchOpenFiles(watchedPathsKey ? watchedPathsKey.split("\n") : []);
+  }, [watchedPathsKey]);
 
   useEffect(() => {
     let disposed = false;
@@ -1048,6 +1083,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setActiveHeadingId,
     readingProgress,
     setReadingProgress,
+    previewTruncated,
+    previewRenderedLines,
+    previewTotalLines,
+    showMorePreview,
     quickLookFile,
     openQuickLook,
     closeQuickLook,
