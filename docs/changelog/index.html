@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RMD changelog</title>
+  <meta name="description" content="Release notes for RMD, generated from CHANGELOG.md." />
+  <link rel="icon" href="../assets/rmd-mark.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <script src="../assets/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../index.html"><img class="brand-mark" src="../assets/rmd-mark.svg" alt="" /><span class="brand-name">RMD</span></a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="../index.html#features">Features</a>
+        <a href="../docs/">Docs</a>
+        <a class="active" href="index.html">Changelog</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href="https://github.com/RamezHany/RMD/releases/latest">Download for Windows</a>
+      <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>
+    </div>
+  </header>
+
+  <main class="wrap docs-content changelog-page">
+<h1 id="changelog">Changelog</h1>
+<h2 id="v021-2026-12-03">v0.2.1 — 2026-12-03</h2>
+<p>Polish release after the first Windows installer.</p>
+<h3 id="added">Added</h3>
+<ul>
+<li>Collapsible sidebar with <code>Ctrl+B</code> and persisted open/closed state</li>
+<li>Product landing page and documentation site on GitHub Pages</li>
+<li>Complete NSIS/binary metadata: publisher, copyright, descriptions, category, icons and start menu folder</li>
+</ul>
+<h3 id="changed">Changed</h3>
+<ul>
+<li>Removed the <code>rmd</code> wordmark next to the logo in the title bar; the logo mark stands alone</li>
+<li>Documentation updated to describe the shipped v0.2.1 behaviour</li>
+</ul>
+<h3 id="fixed">Fixed</h3>
+<ul>
+<li>Quick Look opened a blank white panel and blocked the app</li>
+<li>Write mode rendered two file trees</li>
+<li>User-facing version strings no longer disagree with the installed build</li>
+</ul>
+<h3 id="guarantees">Guarantees</h3>
+<ul>
+<li>No AI features, no runtime network calls, no design changes beyond these fixes</li>
+</ul>
+<h2 id="v020-2026-12-03">v0.2.0 — 2026-12-03</h2>
+<p>Windows installer release for issue #30.</p>
+<h3 id="added">Added</h3>
+<ul>
+<li>Explicit Windows NSIS build target and <code>RMD_0.2.0_*_setup.exe</code> release asset</li>
+<li>Per-user <code>.md</code> / <code>.markdown</code> file-association registration in the installer</li>
+<li>Open-on-launch from argv (same CLI path as <code>rmd file.md</code>), including a first-run cold start</li>
+<li>Single-instance forwarding of a second file launch into the running window</li>
+<li>Windows release workflow that builds and attaches the installer</li>
+</ul>
+<h3 id="guarantees">Guarantees</h3>
+<ul>
+<li>No AI features, no runtime network calls, no design changes</li>
+</ul>
+<h2 id="v010-2026-12-03">v0.1.0 — 2026-12-03</h2>
+<p>First public editor &amp; viewer release (no AI).</p>
+<h3 id="added">Added</h3>
+<ul>
+<li>Tauri 2 desktop shell with React + CodeMirror 6 + TipTap Write mode</li>
+<li>Native open/save/folder flows, CLI launch (<code>rmd file.md</code>, <code>--quick-look</code>)</li>
+<li>GitHub-faithful Markdown rendering (tables, alerts, task lists, syntect highlighting, relative images)</li>
+<li>Settings persistence + first-run Setup</li>
+<li>Autosave and external file-change conflict banner</li>
+<li>Customizable keyboard shortcuts and in-editor find</li>
+<li>Dedicated Quick Look window, tray icon, OS autostart / <code>.md</code> association hooks</li>
+<li>Cross-platform CI workflow</li>
+</ul>
+<h3 id="guarantees">Guarantees</h3>
+<ul>
+<li>Zero AI features in v0.1</li>
+<li>Runtime CSP <code>connect-src 'none'</code> (no outbound network from the app webview)</li>
+<li>1 MB Markdown open+render under 1 second (<code>cargo test --release --test perf_1mb</code>)</li>
+</ul>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <nav aria-label="Footer navigation">
+        <a href="../index.html">Home</a>
+        <a href="../docs/">Documentation</a>
+        <a href="https://github.com/RamezHany/RMD/releases">Releases</a>
+      </nav>
+      <small>RMD — by Ramez Hany (Syncode). Apache-2.0.</small>
+    </div>
+  </footer>
+</body>
+</html>
