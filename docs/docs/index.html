@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RMD documentation</title>
+  <meta name="description" content="Documentation for RMD v0.2.1: installation, the four modes, Quick Look, settings, shortcuts and CLI." />
+  <link rel="icon" href="../assets/rmd-mark.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <script src="../assets/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../index.html"><img class="brand-mark" src="../assets/rmd-mark.svg" alt="" /><span class="brand-name">RMD</span></a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="../index.html#features">Features</a>
+        <a href="../index.html#modes">Modes</a>
+        <a href="../index.html#screenshots">Screenshots</a>
+        <a class="active" href="index.html">Docs</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href="https://github.com/RamezHany/RMD/releases/latest">Download for Windows</a>
+      <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>
+    </div>
+  </header>
+
+  <div class="wrap docs-layout">
+    <aside class="docs-nav" aria-label="Documentation navigation">
+      <strong>Documentation</strong>
+      <a href="#intro">Introduction</a>
+      <a href="#install">Installation</a>
+      <a href="#getting-started">Getting started</a>
+      <a href="#modes">The four modes</a>
+      <a href="#quicklook">Quick Look</a>
+      <a href="#settings">Settings</a>
+      <a href="#shortcuts">Keyboard shortcuts</a>
+      <a href="#cli">Command line</a>
+      <a href="#faq">FAQ &amp; troubleshooting</a>
+    </aside>
+
+    <main class="docs-content">
+      <section id="intro">
+        <h1>RMD documentation</h1>
+        <p>These pages describe RMD as it behaves at version 0.2.1.</p>
+        <h2>Introduction</h2>
+        <p>RMD is a fast Markdown editor and viewer built for README files, notes and documentation. It runs as a desktop app on Windows with a Tauri 2 shell and a React interface. RMD makes no runtime network calls: the webview policy sets <code>connect-src 'none'</code>.</p>
+        <p>It is for people who write Markdown and want a clean preview without a browser, a cloud service or an AI assistant. There are no AI features in RMD.</p>
+        <figure class="window-frame docs-figure">
+          <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Split mode</span></div>
+          <img src="../assets/screenshots/split.png" alt="RMD Split mode with source and preview" />
+        </figure>
+      </section>
+
+      <section id="install">
+        <h2>Installation</h2>
+        <p>RMD ships an NSIS installer for Windows. Download it from the <a href="https://github.com/RamezHany/RMD/releases/latest">latest release</a> and run <code>RMD_0.2.1_x64-setup.exe</code>. The installer uses per-user install mode, so it does not need administrator rights.</p>
+        <h3>First run</h3>
+        <p>On first launch, RMD opens a short setup screen. Choose your name, workspace folder, default view, Quick Look shortcut and whether RMD should be the default app for Markdown files. The choices are saved to disk, so the next launch opens the editor directly.</p>
+        <h3>Default .md handler</h3>
+        <p>During installation, RMD registers itself for <code>.md</code> and <code>.markdown</code> files. You can also enable or change this later under Settings → General. With the association active, double-clicking a Markdown file in Explorer opens it in RMD.</p>
+        <div class="note">The installer and executable carry RMD product, publisher, version and copyright metadata, and use the RMD icon set. Windows SmartScreen can still show an "unknown publisher" warning for unsigned builds. Removing that warning requires a purchased code-signing certificate; RMD is currently unsigned.</div>
+      </section>
+
+      <section id="getting-started">
+        <h2>Getting started</h2>
+        <h3>Open files and folders</h3>
+        <p>Use <code>Ctrl+O</code> to open a Markdown file, or <code>Ctrl+Shift+O</code> to open a folder. You can also drag a <code>.md</code> file onto the window. Files opened from disk are listed in the tree in the left sidebar.</p>
+        <h3>File tree and outline</h3>
+        <p>The sidebar has two parts: <strong>FILES</strong> shows the workspace tree, and <strong>OUTLINE</strong> lists headings from the current document. Click a heading to jump to its place in the document. In Read mode the sidebar shows the outline only.</p>
+        <h3>Tabs</h3>
+        <p>Each opened file gets a tab. Use <code>Ctrl+Tab</code> and <code>Ctrl+Shift+Tab</code> to move between tabs, and <code>Ctrl+W</code> to close one. If a tab has unsaved changes, RMD asks before closing.</p>
+        <h3>Autosave and external edits</h3>
+        <p>When autosave is enabled, edits to disk-backed files are saved shortly after you stop typing. RMD also watches open files. If a file changes outside the app, a conflict banner lets you reload the disk version or keep your local edits.</p>
+      </section>
+
+      <section id="modes">
+        <h2>The four modes</h2>
+        <p>Switch modes with the buttons in the title bar or the keyboard shortcuts below. All four modes work on the same file.</p>
+        <h3>Code</h3>
+        <p>Raw Markdown in a full-width CodeMirror editor with syntax highlighting, line numbers and word-wrap controls. Use <code>Ctrl+1</code>.</p>
+        <figure class="window-frame docs-figure">
+          <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Code mode</span></div>
+          <img src="../assets/screenshots/code.png" alt="RMD Code mode" />
+        </figure>
+        <h3>Write</h3>
+        <p>A WYSIWYG editor backed by TipTap. Formatting controls produce Markdown in the same file, so the document stays plain text. Use <code>Ctrl+2</code>.</p>
+        <h3>Split</h3>
+        <p>Markdown source on the left and a live GitHub-faithful preview on the right. Drag the divider to change the ratio. Use <code>Ctrl+3</code>.</p>
+        <h3>Read</h3>
+        <p>A clean rendered page with the outline in the sidebar. Use <code>Ctrl+4</code>.</p>
+        <figure class="window-frame docs-figure">
+          <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Read mode</span></div>
+          <img src="../assets/screenshots/read.png" alt="RMD Read mode" />
+        </figure>
+        <h3>Collapsible sidebar</h3>
+        <p>Click the panel icon in the title bar or press <code>Ctrl+B</code> to hide the sidebar. The editor then uses the full window width. Press it again to restore the sidebar at its previous width. The open or closed state is saved with your settings.</p>
+      </section>
+
+      <section id="quicklook">
+        <h2>Quick Look</h2>
+        <p>Quick Look shows a rendered preview of a Markdown file in its own frameless window. Click the eye icon in the title bar, or press <code>Space</code> while a file row in the tree has focus.</p>
+        <p>The preview uses the current document content, including unsaved edits. It can be dismissed with <code>Esc</code> or the close button. Press <code>Enter</code> to open the previewed file in the editor instead.</p>
+        <p>Quick Look can also be started from the command line with <code>rmd --quick-look file.md</code>, or from the tray menu for the last file. It works in every editor mode and does not change the sidebar state.</p>
+        <figure class="window-frame docs-figure">
+          <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Quick Look</span></div>
+          <img src="../assets/screenshots/quicklook.png" alt="RMD Quick Look preview window" />
+        </figure>
+      </section>
+
+      <section id="settings">
+        <h2>Settings</h2>
+        <p>Open Settings from the app menu or with <code>Ctrl+,</code>. Settings are saved to disk and restored on restart.</p>
+        <h3>General</h3>
+        <table>
+          <thead><tr><th>Setting</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td>Name</td><td>Your name, shown in the app.</td></tr>
+            <tr><td>Workspace folder</td><td>The folder RMD lists in the file tree.</td></tr>
+            <tr><td>Default view</td><td>The mode used on startup: Code, Write, Split or Read.</td></tr>
+            <tr><td>Quick Look shortcut</td><td>The key used to preview a focused file in the tree; Space by default.</td></tr>
+            <tr><td>Default app for .md</td><td>Registers RMD as the Windows handler for Markdown files.</td></tr>
+            <tr><td>Run in the background</td><td>Keeps RMD available for instant Quick Look.</td></tr>
+            <tr><td>Launch at login</td><td>Starts RMD when Windows signs in.</td></tr>
+            <tr><td>Sidebar</td><td>Visibility of the FILES + OUTLINE panel; toggled with Ctrl+B.</td></tr>
+          </tbody>
+        </table>
+        <h3>Editor</h3>
+        <table>
+          <thead><tr><th>Setting</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td>Editor font size</td><td>Font size in the Code editor.</td></tr>
+            <tr><td>Tab size</td><td>Width of a tab in spaces.</td></tr>
+            <tr><td>Word wrap</td><td>Wraps long lines in Code mode.</td></tr>
+            <tr><td>Line numbers</td><td>Shows line numbers in Code mode.</td></tr>
+            <tr><td>Autosave</td><td>Saves disk-backed files shortly after typing stops.</td></tr>
+          </tbody>
+        </table>
+        <h3>Quick Look &amp; appearance</h3>
+        <p>Quick Look settings show the preview shortcut and the keys for closing or opening the previewed file. Appearance controls the preview paper theme: light or dark. Recent files are listed on the welcome screen and can be cleared there.</p>
+        <h3>Shortcuts</h3>
+        <p>Every shortcut can be reassigned. RMD warns when a new chord conflicts with an existing one.</p>
+      </section>
+
+      <section id="shortcuts">
+        <h2>Keyboard shortcuts</h2>
+        <p>These are the defaults at v0.2.1. You can change them under Settings → Shortcuts.</p>
+        <table>
+          <thead><tr><th>Action</th><th>Shortcut</th></tr></thead>
+          <tbody>
+            <tr><td>Open file</td><td>Ctrl+O</td></tr>
+            <tr><td>Open folder</td><td>Ctrl+Shift+O</td></tr>
+            <tr><td>Save file</td><td>Ctrl+S</td></tr>
+            <tr><td>Save as</td><td>Ctrl+Shift+S</td></tr>
+            <tr><td>New file</td><td>Ctrl+N</td></tr>
+            <tr><td>Close tab</td><td>Ctrl+W</td></tr>
+            <tr><td>Next tab</td><td>Ctrl+Tab</td></tr>
+            <tr><td>Previous tab</td><td>Ctrl+Shift+Tab</td></tr>
+            <tr><td>Code mode</td><td>Ctrl+1</td></tr>
+            <tr><td>Write mode</td><td>Ctrl+2</td></tr>
+            <tr><td>Split mode</td><td>Ctrl+3</td></tr>
+            <tr><td>Read mode</td><td>Ctrl+4</td></tr>
+            <tr><td>Quick Look</td><td>Space (on a focused file row)</td></tr>
+            <tr><td>Toggle sidebar</td><td>Ctrl+B</td></tr>
+            <tr><td>Settings</td><td>Ctrl+,</td></tr>
+            <tr><td>Find in file</td><td>Ctrl+F</td></tr>
+          </tbody>
+        </table>
+        <p>In Quick Look, <code>Esc</code> closes the preview and <code>Enter</code> opens the file in the editor. In the file tree, <code>Enter</code> opens the selected file.</p>
+      </section>
+
+      <section id="cli">
+        <h2>Command line</h2>
+        <p>The Windows executable also accepts paths and flags. A single running instance handles later launches.</p>
+        <pre><code>rmd README.md              # open a Markdown file
+rmd ./docs                 # open a folder as the workspace
+rmd --quick-look notes.md  # open a file directly in Quick Look
+rmd -q notes.md            # short form of --quick-look</code></pre>
+        <p>A file passed on a cold start is opened after the first run setup is complete. Double-clicking a Markdown file registered with RMD uses the same path.</p>
+      </section>
+
+      <section id="faq">
+        <h2>FAQ &amp; troubleshooting</h2>
+        <h3>Why does Windows say "unknown publisher"?</h3>
+        <p>RMD 0.2.1 is not code-signed. The installer and executable contain complete identity metadata and the RMD icon, but SmartScreen's publisher trust comes from a code-signing certificate. Removing that warning needs a purchased certificate and a signing step; it is not part of this release.</p>
+        <h3>Where are my settings stored?</h3>
+        <p>In the RMD application configuration folder on your machine. Settings, recent files and setup completion are written there and read on the next launch.</p>
+        <h3>Does RMD send my files anywhere?</h3>
+        <p>No. There are no runtime network calls; the webview content policy blocks outbound connections. Relative images in Markdown are resolved to local files.</p>
+        <h3>A file changed outside RMD. What should I do?</h3>
+        <p>Use the conflict banner to reload the version on disk or keep your local edits. Autosave can be turned off in Settings → Editor.</p>
+        <h3>Quick Look shows a preview but I cannot see the editor behind it.</h3>
+        <p>Quick Look is a separate always-on-top window. Press <code>Esc</code> or click the close button to dismiss it. Reopen it any time with the eye icon or <code>Space</code> on a file row.</p>
+        <h3>Can I use RMD without AI features?</h3>
+        <p>Yes — RMD has no AI features at all. Issues for AI work are tracked separately and are out of scope for v0.2.1.</p>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <nav aria-label="Footer navigation">
+        <a href="../index.html">Home</a>
+        <a href="https://github.com/RamezHany/RMD">GitHub repo</a>
+        <a href="https://github.com/RamezHany/RMD/releases">Releases</a>
+      </nav>
+      <small>RMD — by Ramez Hany (Syncode). Apache-2.0.</small>
+    </div>
+  </footer>
+</body>
+</html>
