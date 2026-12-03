@@ -43,6 +43,14 @@ impl LaunchState {
             target: Mutex::new(target),
         }
     }
+
+    /// Keep the most recent launch target so the frontend can read it even if the
+    /// `rmd://open-launch-target` event fires before its listener is attached.
+    pub fn set_target(&self, target: LaunchTarget) {
+        if let Ok(mut guard) = self.target.lock() {
+            *guard = target;
+        }
+    }
 }
 
 /// Parse CLI args like `rmd file.md`, `rmd ./docs`, `rmd --quick-look file.md`.
@@ -176,5 +184,24 @@ mod tests {
         assert!(!target.exists);
         assert!(target.error.is_some());
         assert!(target.quick_look);
+    }
+
+    #[test]
+    fn launch_state_replaces_target_on_forward() {
+        let state = LaunchState::new(LaunchTarget::none());
+        assert_eq!(state.target.lock().unwrap().kind, LaunchKind::None);
+
+        state.set_target(LaunchTarget {
+            kind: LaunchKind::File,
+            path: Some("/tmp/forwarded.md".into()),
+            exists: true,
+            error: None,
+            quick_look: false,
+        });
+
+        let stored = state.target.lock().unwrap().clone();
+        assert_eq!(stored.kind, LaunchKind::File);
+        assert_eq!(stored.path.as_deref(), Some("/tmp/forwarded.md"));
+        assert!(stored.exists);
     }
 }

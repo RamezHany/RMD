@@ -3,13 +3,40 @@
 ## Configured in-repo
 - Official RH Navy icons under `src-tauri/icons/` (`icon.ico`, `icon.icns`, PNG sizes)
 - Bundle metadata, `.md`/`.markdown` file associations, NSIS current-user installer, WiX language
+- `tauri.windows.conf.json` makes NSIS the explicit Windows bundle target; other platforms
+  keep `targets: "all"` from `tauri.conf.json`
 - Release profile: LTO + strip + size optimization (`src-tauri/Cargo.toml`)
+
+## Windows `.exe` + `.md` handler (#30)
+- `bundle.fileAssociations` registers `md` and `markdown` as "Markdown Document", role `Editor`,
+  MIME type `text/markdown`.
+- NSIS `installMode: currentUser` keeps the install per-user: no administrator prompt, and
+  Explorer associations are written under `HKCU`. Uninstall uses the default NSIS removal of
+  those registry entries; there are no custom installer hooks that would leave them behind.
+- A path in argv (what Explorer passes on double-click) is parsed by the same `parse_launch_args`
+  function as `rmd file.md`. On a cold start the frontend reads that initial target from Rust
+  and opens the file instead of the welcome screen.
+- A second launch is intercepted by `tauri-plugin-single-instance`. The running instance stores
+  the forwarded target in Rust state, restores/focuses the main window, and emits
+  `rmd://open-launch-target` so the file opens in the existing window. Storing the target also
+  covers the case where the event fires before the webview listener is attached.
 
 ## PATH registration
 Tauri NSIS/MSI current-user installs place the binary under the user install directory.
 v0.1 relies on the installer Start Menu shortcut plus file associations; agents should verify
 `%LOCALAPPDATA%\\RMD` (or the published install dir) is on PATH after a clean Windows install
 and document measured installer/binary sizes in the GitHub Release notes.
+
+## Windows-only checks (not verifiable on the Linux build agent)
+1. `npm run tauri build` on Windows; confirm the NSIS output is
+   `src-tauri/target/release/bundle/nsis/RMD_*_setup.exe`.
+2. Run that installer as a standard user; confirm no admin/UAC elevation and a per-user install.
+3. In Explorer, check the `.md` and `.markdown` type description is "Markdown Document" and
+   RMD is offered in "Open with"; double-click a `.md` file and confirm it opens directly in the
+   editor, not the welcome screen.
+4. With RMD already running (including minimized or tray-only), double-click a second `.md` file;
+   confirm no second window appears and the new file opens as a tab in the existing window.
+5. Uninstall RMD and confirm Explorer no longer associates `.md`/`.markdown` with it.
 
 ## Verification status
 `npm run tauri build` for Windows was not executed on the Linux packaging agent. Run on a
