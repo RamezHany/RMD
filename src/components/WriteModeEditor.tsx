@@ -335,8 +335,17 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
         <div className="write-canvas">
           <div className="write-sheet" style={{ transform: `scale(${zoomScale})` }}>
             <div className="write-sheet-meta">
-              {docTitle}
-              {hasUnsavedEdits ? ` · edited ${activeTab?.updatedAgo ?? "just now"}` : ""}
+              <span dir="auto" className="bidi-isolate" title={docTitle}>
+                {docTitle}
+              </span>
+              {hasUnsavedEdits && (
+                <>
+                  {" · "}
+                  <span dir="auto" className="bidi-isolate">
+                    edited {activeTab?.updatedAgo ?? "just now"}
+                  </span>
+                </>
+              )}
               {" · Write mode"}
               {activeTab?.readOnly ? " · Read-only — use Save As to edit a copy" : ""}
             </div>

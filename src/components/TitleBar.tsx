@@ -259,7 +259,9 @@ export function TitleBar() {
                     onClick={() => selectTab(tab.id)}
                   >
                     {isDirty && <span className="tab-dirty-dot" title="Unsaved changes" />}
-                    <span>{tab.name}</span>
+                    <span dir="auto" className="bidi-isolate" title={tab.name}>
+                      {tab.name}
+                    </span>
                     <button
                       type="button"
                       className="tab-close"

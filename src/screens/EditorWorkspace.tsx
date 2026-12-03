@@ -80,7 +80,7 @@ export function EditorWorkspace() {
               ref={previewRef}
               html={renderedHtml}
               variant="read"
-              metaLine={`${docName} · ${minutesRead} min read · Updated today`}
+              metaLine={[docName, `${minutesRead} min read`, "Updated today"]}
               onScrollProgress={setReadingProgress}
               truncated={previewTruncated}
               renderedLines={previewRenderedLines}
