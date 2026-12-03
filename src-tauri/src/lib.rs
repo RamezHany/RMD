@@ -1,5 +1,6 @@
 mod launch;
 pub mod markdown;
+mod settings;
 mod watcher;
 
 use launch::{parse_env_launch_args, parse_launch_args, LaunchState, LaunchTarget};
@@ -162,8 +163,7 @@ fn get_launch_target(state: State<'_, LaunchState>) -> LaunchTarget {
 }
 
 pub fn run() {
-    // TODO(issue): Load persisted settings from app config dir,
-    // register Quick Look global shortcut / dedicated window, and handle OS file associations.
+    // TODO(issue): Register Quick Look global shortcut / dedicated window, and handle OS file associations.
     let initial_launch = parse_env_launch_args();
 
     tauri::Builder::default()
@@ -185,7 +185,9 @@ pub fn run() {
             create_file,
             list_workspace_files,
             watch_file,
-            get_launch_target
+            get_launch_target,
+            settings::load_settings,
+            settings::save_settings
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -279,6 +279,7 @@ export async function renderMarkdown(
 
 const MD_FILTERS = [{ name: "Markdown", extensions: ["md", "markdown"] }];
 const RECENT_FILES_KEY = "rmd.recentFiles";
+const SETTINGS_KEY = "rmd.settings";
 const MAX_RECENT_FILES = 8;
 
 export interface RecentFileEntry {
@@ -286,6 +287,91 @@ export interface RecentFileEntry {
   name: string;
   displayPath: string;
   openedAt: number;
+}
+
+export interface PersistedAppSettings {
+  userName: string;
+  workspaceFolder: string;
+  defaultView: "code" | "write" | "split" | "read";
+  quickLookShortcut: string;
+  setDefaultAppForMd: boolean;
+  runInBackground: boolean;
+  launchAtLogin: boolean;
+  previewTheme: "light" | "dark";
+  editorFontSize: number;
+  tabSize: number;
+  wordWrap: boolean;
+  lineNumbers: boolean;
+  autosave: boolean;
+  setupCompleted: boolean;
+  recentFiles: RecentFileEntry[];
+}
+
+export const DEFAULT_PERSISTED_SETTINGS: PersistedAppSettings = {
+  userName: "Ramez Hany",
+  workspaceFolder: "C:\\Users\\Ramez\\projects",
+  defaultView: "read",
+  quickLookShortcut: "Space",
+  setDefaultAppForMd: true,
+  runInBackground: true,
+  launchAtLogin: false,
+  previewTheme: "light",
+  editorFontSize: 13,
+  tabSize: 2,
+  wordWrap: true,
+  lineNumbers: true,
+  autosave: true,
+  setupCompleted: false,
+  recentFiles: [],
+};
+
+function normalizePersistedSettings(raw: Partial<PersistedAppSettings> | null | undefined): PersistedAppSettings {
+  const merged: PersistedAppSettings = {
+    ...DEFAULT_PERSISTED_SETTINGS,
+    ...(raw ?? {}),
+    recentFiles: Array.isArray(raw?.recentFiles) ? raw!.recentFiles.slice(0, MAX_RECENT_FILES) : [],
+  };
+  const views = ["code", "write", "split", "read"] as const;
+  if (!views.includes(merged.defaultView)) merged.defaultView = "read";
+  if (merged.previewTheme !== "light" && merged.previewTheme !== "dark") {
+    merged.previewTheme = "light";
+  }
+  return merged;
+}
+
+export async function loadAppSettings(): Promise<PersistedAppSettings> {
+  if (isTauriRuntime()) {
+    try {
+      const loaded = await invoke<PersistedAppSettings>("load_settings");
+      return normalizePersistedSettings(loaded);
+    } catch {
+      return { ...DEFAULT_PERSISTED_SETTINGS };
+    }
+  }
+  if (typeof window === "undefined") {
+    return { ...DEFAULT_PERSISTED_SETTINGS };
+  }
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_KEY);
+    if (!raw) {
+      const recent = loadRecentFiles();
+      return { ...DEFAULT_PERSISTED_SETTINGS, recentFiles: recent };
+    }
+    return normalizePersistedSettings(JSON.parse(raw) as Partial<PersistedAppSettings>);
+  } catch {
+    return { ...DEFAULT_PERSISTED_SETTINGS };
+  }
+}
+
+export async function saveAppSettings(settings: PersistedAppSettings): Promise<void> {
+  const normalized = normalizePersistedSettings(settings);
+  if (isTauriRuntime()) {
+    await invoke("save_settings", { settings: normalized });
+    return;
+  }
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(normalized));
+  window.localStorage.setItem(RECENT_FILES_KEY, JSON.stringify(normalized.recentFiles));
 }
 
 interface RustFileDocument {
