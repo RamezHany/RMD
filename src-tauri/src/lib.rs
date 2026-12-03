@@ -1,9 +1,9 @@
 mod launch;
-mod markdown;
+pub mod markdown;
 mod watcher;
 
 use launch::{parse_env_launch_args, parse_launch_args, LaunchState, LaunchTarget};
-use markdown::{render_markdown_to_html, RenderedMarkdown};
+use markdown::{render_markdown_to_html_with_base, RenderedMarkdown};
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -27,8 +27,12 @@ pub struct WorkspaceEntry {
 }
 
 #[tauri::command]
-fn render_markdown(source: String) -> RenderedMarkdown {
-    render_markdown_to_html(&source)
+fn render_markdown(source: String, base_dir: Option<String>) -> RenderedMarkdown {
+    let dir = base_dir
+        .as_deref()
+        .map(Path::new)
+        .filter(|p| !p.as_os_str().is_empty());
+    render_markdown_to_html_with_base(&source, dir)
 }
 
 #[tauri::command]

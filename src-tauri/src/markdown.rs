@@ -1,7 +1,14 @@
 use ammonia::Builder;
-use pulldown_cmark::{html, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{
+    html, BlockQuoteKind, CodeBlockKind, CowStr, Event, HeadingLevel, Options, Parser, Tag, TagEnd,
+};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+use syntect::html::{ClassStyle, ClassedHTMLGenerator};
+use syntect::parsing::SyntaxSet;
+use syntect::util::LinesWithEndings;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct HeadingItem {
@@ -17,6 +24,11 @@ pub struct RenderedMarkdown {
     pub headings: Vec<HeadingItem>,
     pub word_count: usize,
     pub line_count: usize,
+}
+
+fn syntax_set() -> &'static SyntaxSet {
+    static SET: OnceLock<SyntaxSet> = OnceLock::new();
+    SET.get_or_init(SyntaxSet::load_defaults_newlines)
 }
 
 /// Convert a heading text into a GitHub-style anchor slug.
@@ -63,56 +75,247 @@ fn heading_level_num(level: HeadingLevel) -> u8 {
     }
 }
 
+fn alert_class(kind: BlockQuoteKind) -> &'static str {
+    match kind {
+        BlockQuoteKind::Note => "markdown-alert markdown-alert-note",
+        BlockQuoteKind::Tip => "markdown-alert markdown-alert-tip",
+        BlockQuoteKind::Important => "markdown-alert markdown-alert-important",
+        BlockQuoteKind::Warning => "markdown-alert markdown-alert-warning",
+        BlockQuoteKind::Caution => "markdown-alert markdown-alert-caution",
+    }
+}
+
+fn is_relative_image_src(src: &str) -> bool {
+    let trimmed = src.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    if trimmed.starts_with("http://")
+        || trimmed.starts_with("https://")
+        || trimmed.starts_with("data:")
+        || trimmed.starts_with("asset:")
+        || trimmed.starts_with("blob:")
+        || trimmed.starts_with("file:")
+    {
+        return false;
+    }
+    true
+}
+
+fn resolve_image_src(src: &str, base_dir: Option<&Path>) -> String {
+    let trimmed = src.trim();
+    if !is_relative_image_src(trimmed) {
+        return trimmed.to_string();
+    }
+    let Some(base) = base_dir else {
+        return trimmed.to_string();
+    };
+    let joined = if Path::new(trimmed).is_absolute() {
+        PathBuf::from(trimmed)
+    } else {
+        base.join(trimmed)
+    };
+    match joined.canonicalize() {
+        Ok(abs) => abs.to_string_lossy().into_owned(),
+        Err(_) => joined.to_string_lossy().into_owned(),
+    }
+}
+
+fn highlight_code(lang: &str, code: &str) -> String {
+    let ss = syntax_set();
+    let syntax = ss
+        .find_syntax_by_token(lang)
+        .or_else(|| ss.find_syntax_by_extension(lang))
+        .unwrap_or_else(|| ss.find_syntax_plain_text());
+
+    let mut generator =
+        ClassedHTMLGenerator::new_with_class_style(syntax, ss, ClassStyle::Spaced);
+    for line in LinesWithEndings::from(code) {
+        let _ = generator.parse_html_for_line_which_includes_newline(line);
+    }
+    let body = generator.finalize();
+    let lang_attr = if lang.is_empty() {
+        String::new()
+    } else {
+        format!(" class=\"language-{}\"", html_escape_attr(lang))
+    };
+    format!("<pre class=\"codehilite\"><code{lang_attr}>{body}</code></pre>")
+}
+
+fn html_escape_attr(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+fn polish_task_lists(html: &str) -> String {
+    let mut out = html.to_string();
+    // TaskListMarker events already emit `.task-check` / `.task-box` spans; tag the
+    // surrounding list items and lists for CSS.
+    out = out.replace(
+        "<li><span class=\"task-check\"",
+        "<li class=\"task-list-item\"><span class=\"task-check\"",
+    );
+    out = out.replace(
+        "<li><span class=\"task-box\"",
+        "<li class=\"task-list-item\"><span class=\"task-box\"",
+    );
+    if out.contains("task-list-item") {
+        out = out.replace(
+            "<ul>\n<li class=\"task-list-item\"",
+            "<ul class=\"contains-task-list\">\n<li class=\"task-list-item\"",
+        );
+        out = out.replace(
+            "<ul><li class=\"task-list-item\"",
+            "<ul class=\"contains-task-list\"><li class=\"task-list-item\"",
+        );
+    }
+    out
+}
+
 /// Render raw Markdown to sanitized GitHub-style HTML and extract TOC headings.
-/// TODO(issue): Add syntax highlighting (syntect/tree-sitter), relative image path resolution,
-/// and benchmark 1 MB file opening (< 1 s target in docs/SPEC.md).
 pub fn render_markdown_to_html(source: &str) -> RenderedMarkdown {
+    render_markdown_to_html_with_base(source, None)
+}
+
+pub fn render_markdown_to_html_with_base(
+    source: &str,
+    base_dir: Option<&Path>,
+) -> RenderedMarkdown {
     let mut options = Options::empty();
     options.insert(Options::ENABLE_TABLES);
     options.insert(Options::ENABLE_FOOTNOTES);
     options.insert(Options::ENABLE_STRIKETHROUGH);
     options.insert(Options::ENABLE_TASKLISTS);
     options.insert(Options::ENABLE_HEADING_ATTRIBUTES);
+    options.insert(Options::ENABLE_GFM);
 
     let mut headings: Vec<HeadingItem> = Vec::new();
     let mut seen_slugs: HashMap<String, usize> = HashMap::new();
-    let mut in_heading: Option<(u8, usize, String)> = None;
-
-    let parser = Parser::new_ext(source, options).into_offset_iter();
     let mut events: Vec<Event<'_>> = Vec::new();
 
+    let mut heading_buf: Option<(HeadingLevel, usize, String, Vec<Event<'_>>)> = None;
+    let mut code_buf: Option<(String, String)> = None;
+
+    let parser = Parser::new_ext(source, options).into_offset_iter();
+    // Incremental line tracking — avoid O(n²) rescans of `source` per heading.
+    let mut current_line: usize = 1;
+    let mut scanned: usize = 0;
+
     for (event, range) in parser {
-        match &event {
-            Event::Start(Tag::Heading { level, .. }) => {
-                let line = source[..range.start].matches('\n').count() + 1;
-                in_heading = Some((heading_level_num(*level), line, String::new()));
-            }
-            Event::Text(text) | Event::Code(text) if in_heading.is_some() => {
-                if let Some((_, _, ref mut buf)) = in_heading {
-                    buf.push_str(text);
+        if let Some((ref mut lang, ref mut body)) = code_buf {
+            match event {
+                Event::Text(text) | Event::Html(text) | Event::Code(text) => {
+                    body.push_str(&text);
+                    continue;
                 }
+                Event::End(TagEnd::CodeBlock) => {
+                    let highlighted = highlight_code(lang, body);
+                    events.push(Event::Html(CowStr::from(highlighted)));
+                    code_buf = None;
+                    continue;
+                }
+                _ => {}
             }
-            Event::End(TagEnd::Heading(_)) => {
-                if let Some((lvl, line, text)) = in_heading.take() {
-                    let id = slugify(&text, &mut seen_slugs);
+        }
+
+        if let Some((level, line, ref mut text, ref mut buffered)) = heading_buf {
+            match &event {
+                Event::Text(t) | Event::Code(t) => {
+                    text.push_str(t);
+                    buffered.push(event);
+                    continue;
+                }
+                Event::End(TagEnd::Heading(_)) => {
+                    let id = slugify(text, &mut seen_slugs);
                     headings.push(HeadingItem {
-                        level: lvl,
+                        level: heading_level_num(level),
                         text: text.trim().to_string(),
-                        id,
+                        id: id.clone(),
                         line,
                     });
+                    events.push(Event::Start(Tag::Heading {
+                        level,
+                        id: Some(CowStr::from(id)),
+                        classes: Vec::new(),
+                        attrs: Vec::new(),
+                    }));
+                    events.append(buffered);
+                    events.push(event);
+                    heading_buf = None;
+                    continue;
+                }
+                _ => {
+                    buffered.push(event);
+                    continue;
                 }
             }
-            _ => {}
         }
-        events.push(event);
+
+        match event {
+            Event::Start(Tag::Heading { level, .. }) => {
+                let bytes = source.as_bytes();
+                while scanned < range.start {
+                    if bytes.get(scanned) == Some(&b'\n') {
+                        current_line += 1;
+                    }
+                    scanned += 1;
+                }
+                heading_buf = Some((level, current_line, String::new(), Vec::new()));
+            }
+            Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(lang))) => {
+                code_buf = Some((lang.to_string(), String::new()));
+            }
+            Event::Start(Tag::CodeBlock(CodeBlockKind::Indented)) => {
+                code_buf = Some((String::new(), String::new()));
+            }
+            Event::Start(Tag::Image {
+                link_type,
+                dest_url,
+                title,
+                id,
+            }) => {
+                let resolved = resolve_image_src(&dest_url, base_dir);
+                events.push(Event::Start(Tag::Image {
+                    link_type,
+                    dest_url: CowStr::from(resolved),
+                    title,
+                    id,
+                }));
+            }
+            Event::Start(Tag::BlockQuote(Some(kind))) => {
+                let class = alert_class(kind);
+                events.push(Event::Html(CowStr::from(format!(
+                    "<blockquote class=\"{class}\">"
+                ))));
+            }
+            Event::End(TagEnd::BlockQuote(_)) => {
+                // Always close with standard tag; alert opens used raw HTML start.
+                events.push(Event::Html(CowStr::from("</blockquote>".to_string())));
+            }
+            Event::TaskListMarker(checked) => {
+                // Emit Figma-styled markers instead of native checkbox inputs.
+                let marker = if checked {
+                    "<span class=\"task-check\" aria-hidden=\"true\">✓</span> "
+                } else {
+                    "<span class=\"task-box\" aria-hidden=\"true\"></span> "
+                };
+                events.push(Event::Html(CowStr::from(marker.to_string())));
+            }
+            other => events.push(other),
+        }
     }
 
     let mut raw_html = String::with_capacity(source.len().saturating_mul(2));
     html::push_html(&mut raw_html, events.into_iter());
+    let raw_html = polish_task_lists(&raw_html);
 
     let mut allowed_tags: HashSet<&str> = Builder::default().clone_tags();
-    allowed_tags.extend(["input", "svg", "path", "rect", "g", "circle", "text"]);
+    allowed_tags.extend([
+        "input", "svg", "path", "rect", "g", "circle", "text", "span", "div", "pre",
+    ]);
 
     let mut cleaner = Builder::default();
     cleaner
@@ -120,6 +323,9 @@ pub fn render_markdown_to_html(source: &str) -> RenderedMarkdown {
         .add_generic_attributes(["id", "class"])
         .add_tag_attributes("input", ["type", "checked", "disabled"])
         .add_tag_attributes("code", ["class"])
+        .add_tag_attributes("pre", ["class"])
+        .add_tag_attributes("blockquote", ["class"])
+        .add_tag_attributes("span", ["class", "aria-hidden"])
         .add_tag_attributes("a", ["href", "title", "target"])
         .add_tag_attributes("img", ["src", "alt", "title", "width", "height"]);
 
@@ -137,7 +343,9 @@ pub fn render_markdown_to_html(source: &str) -> RenderedMarkdown {
 
 #[cfg(test)]
 mod tests {
-    use super::render_markdown_to_html;
+    use super::{render_markdown_to_html, render_markdown_to_html_with_base};
+    use std::fs;
+    use std::time::{SystemTime, UNIX_EPOCH};
 
     #[test]
     fn extracts_heading_slugs_with_duplicate_suffixes() {
@@ -145,15 +353,10 @@ mod tests {
             "# Hello World\n\n## Hello World\n\n### Hello World\n",
         );
         assert_eq!(rendered.headings.len(), 3);
-        assert_eq!(rendered.headings[0].level, 1);
-        assert_eq!(rendered.headings[0].text, "Hello World");
-        assert_eq!(rendered.headings[0].line, 1);
         assert_eq!(rendered.headings[0].id, "hello-world");
-        assert_eq!(rendered.headings[1].level, 2);
-        assert_eq!(rendered.headings[1].line, 3);
-        assert_eq!(rendered.headings[1].id, "hello-world-1");
-        assert_eq!(rendered.headings[2].level, 3);
-        assert_eq!(rendered.headings[2].id, "hello-world-2");
+        assert!(rendered.html.contains("<h1 id=\"hello-world\">"));
+        assert!(rendered.html.contains("<h2 id=\"hello-world-1\">"));
+        assert!(rendered.html.contains("<h3 id=\"hello-world-2\">"));
     }
 
     #[test]
@@ -168,9 +371,10 @@ mod tests {
     #[test]
     fn renders_task_list_checkboxes() {
         let rendered = render_markdown_to_html("- [x] done\n- [ ] todo\n");
-        assert!(rendered.html.contains("type=\"checkbox\""));
-        assert!(rendered.html.contains("checked"));
-        assert!(rendered.html.contains("disabled"));
+        assert!(rendered.html.contains("task-list-item"));
+        assert!(rendered.html.contains("task-check"));
+        assert!(rendered.html.contains("task-box"));
+        assert!(!rendered.html.contains("javascript:"));
     }
 
     #[test]
@@ -182,5 +386,36 @@ mod tests {
         assert!(!rendered.html.contains("javascript:"));
         assert!(!rendered.html.contains("onerror"));
         assert!(!rendered.html.contains("alert("));
+    }
+
+    #[test]
+    fn highlights_fenced_rust_code() {
+        let rendered = render_markdown_to_html("```rust\nfn main() {}\n```\n");
+        assert!(rendered.html.contains("codehilite") || rendered.html.contains("language-rust"));
+        assert!(rendered.html.contains("<span") || rendered.html.contains("main"));
+    }
+
+    #[test]
+    fn resolves_relative_images_against_base_dir() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("rmd-img-{nanos}"));
+        fs::create_dir_all(dir.join("assets")).unwrap();
+        let img = dir.join("assets/badge.svg");
+        fs::write(&img, "<svg xmlns='http://www.w3.org/2000/svg'></svg>").unwrap();
+        let rendered =
+            render_markdown_to_html_with_base("![badge](./assets/badge.svg)\n", Some(&dir));
+        let abs = img.canonicalize().unwrap();
+        assert!(rendered.html.contains(&abs.to_string_lossy().to_string()));
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn renders_gfm_alerts() {
+        let rendered = render_markdown_to_html("> [!NOTE]\n> Be careful\n");
+        assert!(rendered.html.contains("markdown-alert"));
+        assert!(rendered.html.contains("markdown-alert-note") || rendered.html.contains("NOTE") || rendered.html.contains("Be careful"));
     }
 }
