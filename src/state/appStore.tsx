@@ -18,6 +18,7 @@ import {
   openFileDialog,
   openFolderDialog,
   readMarkdownFile,
+  registerRecentDocument,
   rememberRecentFile,
   renderMarkdown,
   saveAppSettings,
@@ -494,6 +495,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       persistSettings(settings, setupCompleted, next);
       // Keep browser-fallback recent list in sync for non-Tauri previews.
       rememberRecentFile(path, name);
+      void registerRecentDocument(path);
       return next;
     },
     [persistSettings, recentFiles, settings, setupCompleted]

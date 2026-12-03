@@ -813,6 +813,16 @@ export async function setMarkdownFileAssociation(enabled: boolean): Promise<void
   await invoke("set_markdown_file_association", { enabled });
 }
 
+/** Best-effort: Windows jump-list registration must never block opening a file. */
+export async function registerRecentDocument(path: string): Promise<void> {
+  if (!isTauriRuntime() || path.startsWith("sample://") || path.startsWith("untitled://")) return;
+  try {
+    await invoke("register_recent_document", { path });
+  } catch {
+    // Recent-doc registration is optional; the in-app list still works.
+  }
+}
+
 export function detectDesktopPlatform(): "macos" | "windows" | "linux" {
   const ua = typeof navigator !== "undefined" ? navigator.userAgent.toLowerCase() : "";
   const platform = typeof navigator !== "undefined" ? navigator.platform.toLowerCase() : "";

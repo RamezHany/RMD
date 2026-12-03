@@ -46,6 +46,8 @@ export function TitleBar() {
     toggleSidebar,
     openSettingsAt,
     settings,
+    recentFiles,
+    openRecentFile,
   } = useAppState();
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -210,6 +212,32 @@ export function TitleBar() {
               <span>Save As…</span>
               <span className="app-menu-shortcut">Ctrl+Shift+S</span>
             </button>
+            <div className="app-menu-divider" />
+            <div className="app-menu-group-label">
+              Open Recent
+            </div>
+            {recentFiles.length === 0 ? (
+              <div className="app-menu-item app-menu-item--disabled" aria-disabled="true">
+                No recent files
+              </div>
+            ) : (
+              recentFiles.slice(0, 8).map((entry) => (
+                <button
+                  key={entry.path}
+                  type="button"
+                  className="app-menu-item app-menu-item--recent"
+                  aria-label={`Open recent file ${entry.name}`}
+                  title={entry.path}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    void openRecentFile(entry);
+                  }}
+                >
+                  <span>{entry.name}</span>
+                  <span className="app-menu-shortcut">{entry.displayPath}</span>
+                </button>
+              ))
+            )}
             <div className="app-menu-divider" />
             <button
               type="button"
