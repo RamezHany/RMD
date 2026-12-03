@@ -8,15 +8,23 @@ import { SetupScreen } from "./screens/SetupScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { AboutScreen } from "./screens/AboutScreen";
 import { WelcomeScreen } from "./screens/WelcomeScreen";
+import { listenForNativeFileDrops } from "./lib/bridge";
 
 function RmdShell() {
   const {
     screen,
     setEditorMode,
     openLocalFilePicker,
+    openFolderPicker,
     saveActiveFile,
+    saveActiveFileAs,
+    createUntitledFile,
     openSettingsAt,
     openDroppedFile,
+    openPathFromDisk,
+    closeTab,
+    activeTab,
+    tabs,
   } = useAppState();
 
   useEffect(() => {
@@ -25,23 +33,74 @@ function RmdShell() {
       const mod = e.ctrlKey || e.metaKey;
       if (!mod) return;
 
-      if (e.key.toLowerCase() === "o") {
+      if (e.key.toLowerCase() === "o" && e.shiftKey) {
         e.preventDefault();
-        openLocalFilePicker();
+        void openFolderPicker();
+      } else if (e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        void openLocalFilePicker();
+      } else if (e.key.toLowerCase() === "s" && e.shiftKey) {
+        e.preventDefault();
+        void saveActiveFileAs();
       } else if (e.key.toLowerCase() === "s") {
         e.preventDefault();
-        saveActiveFile();
+        void saveActiveFile();
+      } else if (e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        createUntitledFile();
       } else if (e.key === ",") {
         e.preventDefault();
         openSettingsAt("general");
       } else if (e.shiftKey && e.key.toLowerCase() === "v") {
         e.preventDefault();
         setEditorMode("split");
+      } else if (e.key.toLowerCase() === "w" && activeTab) {
+        e.preventDefault();
+        void closeTab(activeTab.id);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [openLocalFilePicker, saveActiveFile, openSettingsAt, setEditorMode]);
+  }, [
+    openLocalFilePicker,
+    openFolderPicker,
+    saveActiveFile,
+    saveActiveFileAs,
+    createUntitledFile,
+    openSettingsAt,
+    setEditorMode,
+    closeTab,
+    activeTab,
+  ]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void listenForNativeFileDrops((paths) => {
+      void openPathFromDisk(paths[0]);
+    }).then((stop) => {
+      if (disposed) {
+        stop();
+        return;
+      }
+      unlisten = stop;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [openPathFromDisk]);
+
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (tabs.some((tab) => tab.content !== tab.savedContent)) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [tabs]);
 
   const handleWindowDrop = async (e: React.DragEvent<HTMLDivElement>) => {
     if (screen === "welcome") return;

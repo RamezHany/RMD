@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { ask, open, save } from "@tauri-apps/plugin-dialog";
 
 export interface HeadingItem {
   level: number;
@@ -236,16 +237,159 @@ export async function renderMarkdown(source: string): Promise<RenderedMarkdown> 
   return renderMarkdownOfflineFallback(source);
 }
 
+const MD_FILTERS = [{ name: "Markdown", extensions: ["md", "markdown"] }];
+const RECENT_FILES_KEY = "rmd.recentFiles";
+const MAX_RECENT_FILES = 8;
+
+export interface RecentFileEntry {
+  path: string;
+  name: string;
+  displayPath: string;
+  openedAt: number;
+}
+
+interface RustFileDocument {
+  path: string;
+  name: string;
+  content: string;
+  size_bytes: number;
+}
+
+function toOpenedFile(doc: RustFileDocument): OpenedFileResult {
+  return {
+    path: doc.path,
+    name: doc.name,
+    content: doc.content,
+    sizeBytes: doc.size_bytes,
+  };
+}
+
+function fileNameFromPath(path: string): string {
+  const parts = path.replace(/\\/g, "/").split("/");
+  return parts[parts.length - 1] || path;
+}
+
+function displayDirFromPath(path: string): string {
+  const normalized = path.replace(/\\/g, "/");
+  const idx = normalized.lastIndexOf("/");
+  return idx >= 0 ? normalized.slice(0, idx) : normalized;
+}
+
+export function loadRecentFiles(): RecentFileEntry[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(RECENT_FILES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as RecentFileEntry[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function rememberRecentFile(path: string, name?: string): RecentFileEntry[] {
+  if (typeof window === "undefined" || path.startsWith("sample://") || path.startsWith("untitled://")) {
+    return loadRecentFiles();
+  }
+  const entry: RecentFileEntry = {
+    path,
+    name: name ?? fileNameFromPath(path),
+    displayPath: displayDirFromPath(path),
+    openedAt: Date.now(),
+  };
+  const next = [entry, ...loadRecentFiles().filter((item) => item.path !== path)].slice(
+    0,
+    MAX_RECENT_FILES
+  );
+  window.localStorage.setItem(RECENT_FILES_KEY, JSON.stringify(next));
+  return next;
+}
+
+export async function readMarkdownFile(path: string): Promise<OpenedFileResult> {
+  const doc = await invoke<RustFileDocument>("read_file", { path });
+  return toOpenedFile(doc);
+}
+
 export async function saveMarkdownFile(path: string, content: string): Promise<void> {
-  if (isTauriRuntime() && !path.startsWith("sample://")) {
+  if (isTauriRuntime() && !path.startsWith("sample://") && !path.startsWith("untitled://")) {
     await invoke("write_file", { path, content });
     return;
   }
-  // TODO(issue): Wire native Save / Save As file dialog via tauri-plugin-dialog.
+}
+
+export async function createMarkdownFile(path: string, content: string): Promise<OpenedFileResult> {
+  if (isTauriRuntime()) {
+    const doc = await invoke<RustFileDocument>("create_file", { path, content });
+    return toOpenedFile(doc);
+  }
+  return {
+    path,
+    name: fileNameFromPath(path),
+    content,
+    sizeBytes: new TextEncoder().encode(content).length,
+  };
+}
+
+export async function openFileDialog(): Promise<OpenedFileResult | null> {
+  if (isTauriRuntime()) {
+    const selected = await open({
+      multiple: false,
+      directory: false,
+      filters: MD_FILTERS,
+      title: "Open Markdown File",
+    });
+    if (!selected || Array.isArray(selected)) return null;
+    const opened = await readMarkdownFile(selected);
+    rememberRecentFile(opened.path, opened.name);
+    return opened;
+  }
+  return openFileFromInput();
+}
+
+export async function openFolderDialog(): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  const selected = await open({
+    multiple: false,
+    directory: true,
+    recursive: true,
+    title: "Open Folder",
+  });
+  if (!selected || Array.isArray(selected)) return null;
+  return selected;
+}
+
+export async function saveFileDialog(defaultPath?: string): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  const selected = await save({
+    filters: MD_FILTERS,
+    defaultPath,
+    title: "Save Markdown As",
+  });
+  return selected ?? null;
+}
+
+export async function listWorkspaceFiles(root: string): Promise<
+  Array<{
+    name: string;
+    path: string;
+    is_dir: boolean;
+    children: Array<unknown>;
+  }>
+> {
+  return invoke("list_workspace_files", { root });
+}
+
+export async function confirmDiscardChanges(fileName: string): Promise<boolean> {
+  if (isTauriRuntime()) {
+    return ask(`"${fileName}" has unsaved changes. Discard them?`, {
+      title: "Unsaved changes",
+      kind: "warning",
+    });
+  }
+  return window.confirm(`"${fileName}" has unsaved changes. Discard them?`);
 }
 
 export function openFileFromInput(): Promise<OpenedFileResult | null> {
-  // TODO(issue): Replace HTML file input with native Tauri Open File dialog in desktop builds.
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
@@ -266,6 +410,25 @@ export function openFileFromInput(): Promise<OpenedFileResult | null> {
     };
     input.click();
   });
+}
+
+export async function listenForNativeFileDrops(
+  onPaths: (paths: string[]) => void
+): Promise<() => void> {
+  if (!isTauriRuntime()) {
+    return () => undefined;
+  }
+  const unlisten = await getCurrentWindow().onDragDropEvent((event) => {
+    if (event.payload.type === "drop") {
+      const paths = event.payload.paths.filter((path) =>
+        /\.(md|markdown)$/i.test(path)
+      );
+      if (paths.length > 0) {
+        onPaths(paths);
+      }
+    }
+  });
+  return unlisten;
 }
 
 export async function performWindowAction(action: "minimize" | "maximize" | "close"): Promise<void> {

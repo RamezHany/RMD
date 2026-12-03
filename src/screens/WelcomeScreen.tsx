@@ -3,17 +3,43 @@ import rmdMonogramUrl from "../assets/rmd-monogram.svg";
 import { flattenWorkspaceFiles } from "../data/sampleWorkspace";
 import { useAppState } from "../state/appStore";
 
+function formatRecentAge(openedAt: number): string {
+  const minutes = Math.max(1, Math.round((Date.now() - openedAt) / 60000));
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `${hours}h`;
+  return `${Math.round(hours / 24)}d`;
+}
+
 export function WelcomeScreen() {
   const {
     files,
     openWorkspaceFile,
     openLocalFilePicker,
+    openFolderPicker,
     openDroppedFile,
-    setScreen,
+    recentFiles,
+    openRecentFile,
   } = useAppState();
   const [dragOver, setDragOver] = useState(false);
 
-  const recentFiles = flattenWorkspaceFiles(files).slice(0, 3);
+  const fallbackRecent = flattenWorkspaceFiles(files).slice(0, 3);
+  const recentRows =
+    recentFiles.length > 0
+      ? recentFiles.slice(0, 3).map((entry) => ({
+          id: entry.path,
+          name: entry.name,
+          displayPath: entry.displayPath,
+          age: formatRecentAge(entry.openedAt),
+          onClick: () => void openRecentFile(entry),
+        }))
+      : fallbackRecent.map((file) => ({
+          id: file.id,
+          name: file.name,
+          displayPath: file.displayPath,
+          age: file.updatedAgo ?? "2h",
+          onClick: () => openWorkspaceFile(file),
+        }));
 
   const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -49,7 +75,7 @@ export function WelcomeScreen() {
         <button
           type="button"
           className="rh-btn rh-btn--ghost welcome-cta-btn"
-          onClick={() => setScreen("editor")}
+          onClick={() => void openFolderPicker()}
         >
           Open Folder
         </button>
@@ -59,17 +85,17 @@ export function WelcomeScreen() {
 
       <div className="welcome-recent-card">
         <p className="welcome-recent-label">RECENT FILES</p>
-        {recentFiles.map((file) => (
+        {recentRows.map((file) => (
           <button
             key={file.id}
             type="button"
             className="welcome-recent-row"
-            onClick={() => openWorkspaceFile(file)}
+            onClick={file.onClick}
           >
             <span className="welcome-recent-dot" />
             <span className="welcome-recent-name">{file.name}</span>
             <span className="welcome-recent-path">{file.displayPath}</span>
-            <span className="welcome-recent-age">{file.updatedAgo ?? "2h"}</span>
+            <span className="welcome-recent-age">{file.age}</span>
           </button>
         ))}
       </div>

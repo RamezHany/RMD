@@ -52,8 +52,35 @@ fn read_file(path: String) -> Result<FileDocument, String> {
 
 #[tauri::command]
 fn write_file(path: String, content: String) -> Result<(), String> {
-    // TODO(issue): Suppress watcher notification for self-writes and use atomic temp-file rename.
-    fs::write(&path, content).map_err(|err| format!("Could not write {path}: {err}"))
+    // TODO(issue): Suppress watcher notification for self-writes after save/autosave.
+    let file_path = Path::new(&path);
+    let parent = file_path.parent().filter(|p| !p.as_os_str().is_empty());
+    let dir = parent.unwrap_or_else(|| Path::new("."));
+    let file_name = file_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("untitled.md");
+    let temp_path = dir.join(format!(".{file_name}.rmd-tmp"));
+    fs::write(&temp_path, &content)
+        .map_err(|err| format!("Could not write temp file for {path}: {err}"))?;
+    fs::rename(&temp_path, file_path).map_err(|err| {
+        let _ = fs::remove_file(&temp_path);
+        format!("Could not finalize write to {path}: {err}")
+    })?;
+    Ok(())
+}
+
+#[tauri::command]
+fn create_file(path: String, content: String) -> Result<FileDocument, String> {
+    let file_path = Path::new(&path);
+    if let Some(parent) = file_path.parent() {
+        if !parent.as_os_str().is_empty() && !parent.exists() {
+            fs::create_dir_all(parent)
+                .map_err(|err| format!("Could not create directory {}: {err}", parent.display()))?;
+        }
+    }
+    write_file(path.clone(), content.clone())?;
+    read_file(path)
 }
 
 fn collect_entries(dir: &Path, depth: usize) -> Vec<WorkspaceEntry> {
@@ -123,14 +150,54 @@ pub fn run() {
     // TODO(issue): Parse CLI args (`rmd file.md`), load persisted settings from app config dir,
     // register Quick Look global shortcut / dedicated window, and handle OS file associations.
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(FileWatcherState::default())
         .invoke_handler(tauri::generate_handler![
             render_markdown,
             read_file,
             write_file,
+            create_file,
             list_workspace_files,
             watch_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{create_file, write_file};
+    use std::fs;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_path(name: &str) -> String {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("time")
+            .as_nanos();
+        std::env::temp_dir()
+            .join(format!("rmd-test-{nanos}-{name}"))
+            .to_string_lossy()
+            .into_owned()
+    }
+
+    #[test]
+    fn write_file_replaces_atomically() {
+        let path = temp_path("note.md");
+        write_file(path.clone(), "one".into()).expect("first write");
+        write_file(path.clone(), "two".into()).expect("second write");
+        let content = fs::read_to_string(&path).expect("read back");
+        assert_eq!(content, "two");
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn create_file_writes_and_returns_document() {
+        let path = temp_path("created.md");
+        let doc = create_file(path.clone(), "# hi\n".into()).expect("create");
+        assert_eq!(doc.path, path);
+        assert_eq!(doc.content, "# hi\n");
+        assert!(doc.size_bytes > 0);
+        let _ = fs::remove_file(path);
+    }
 }
