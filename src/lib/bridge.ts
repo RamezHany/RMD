@@ -539,9 +539,23 @@ export async function getCurrentWindowLabel(): Promise<string> {
   return getCurrentWindow().label;
 }
 
-export async function showQuickLookWindow(path: string): Promise<void> {
+export interface QuickLookDocument {
+  path: string;
+  name: string;
+  content: string;
+}
+
+export async function showQuickLookWindow(
+  path: string,
+  content?: string
+): Promise<void> {
   if (!isTauriRuntime()) return;
-  await invoke("show_quick_look", { path });
+  await invoke("show_quick_look", { path, content: content ?? null });
+}
+
+export async function getQuickLookDocument(): Promise<QuickLookDocument | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<QuickLookDocument | null>("quick_look_document");
 }
 
 export async function closeQuickLookWindow(): Promise<void> {
@@ -555,11 +569,11 @@ export async function promoteQuickLookToEditor(path: string): Promise<void> {
 }
 
 export async function listenForQuickLookOpen(
-  onOpen: (path: string) => void
+  onOpen: (document: QuickLookDocument) => void
 ): Promise<() => void> {
   if (!isTauriRuntime()) return () => undefined;
-  return listen<{ path: string }>("rmd://quicklook-open", (event) => {
-    onOpen(event.payload.path);
+  return listen<{ document: QuickLookDocument }>("rmd://quicklook-open", (event) => {
+    onOpen(event.payload.document);
   });
 }
 
