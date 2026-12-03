@@ -10,6 +10,7 @@ import { TableCell } from "@tiptap/extension-table-cell";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
 import { Markdown } from "tiptap-markdown";
+import { CodeHighlight } from "./highlight";
 
 export function createWriteEditorExtensions() {
   return [
@@ -45,6 +46,7 @@ export function createWriteEditorExtensions() {
     TaskItem.configure({
       nested: true,
     }),
+    CodeHighlight,
     Markdown.configure({
       html: true,
       transformPastedText: true,

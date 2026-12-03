@@ -311,3 +311,69 @@
   height: 13px;
   margin: 0;
 }
+
+/* Tiptap task items keep the checkbox and its text on one line. */
+.write-tiptap-surface ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+}
+
+.write-tiptap-surface li[data-type="taskItem"] {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  list-style: none;
+}
+
+.write-tiptap-surface li[data-type="taskItem"] > label {
+  flex: 0 0 auto;
+  margin-top: 3px;
+}
+
+.write-tiptap-surface li[data-type="taskItem"] > div {
+  flex: 1 1 auto;
+}
+
+.write-tiptap-surface li[data-type="taskItem"] > div > p {
+  margin: 0;
+}
+
+/* highlight.js tokens in Write mode use the same palette as Read/Split code. */
+.write-tiptap-surface .hljs-comment {
+  color: #8b9bb4;
+  font-style: italic;
+}
+
+.write-tiptap-surface .hljs-string,
+.write-tiptap-surface .hljs-number,
+.write-tiptap-surface .hljs-regexp {
+  color: #7ee787;
+}
+
+.write-tiptap-surface .hljs-keyword,
+.write-tiptap-surface .hljs-literal,
+.write-tiptap-surface .hljs-selector-tag {
+  color: #ff7b72;
+}
+
+.write-tiptap-surface .hljs-title,
+.write-tiptap-surface .hljs-title\.function_,
+.write-tiptap-surface .hljs-function .hljs-title {
+  color: #d2a8ff;
+}
+
+.write-tiptap-surface .hljs-type,
+.write-tiptap-surface .hljs-built_in,
+.write-tiptap-surface .hljs-class .hljs-title {
+  color: #79c0ff;
+}
+
+.write-tiptap-surface .hljs-variable,
+.write-tiptap-surface .hljs-attr,
+.write-tiptap-surface .hljs-attribute {
+  color: #ffa657;
+}
+
+.write-tiptap-surface .hljs-meta {
+  color: #c9d1d9;
+}
