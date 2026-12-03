@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.2.1 — 2026-12-03
+
+Polish release after the first Windows installer.
+
+### Added
+- Collapsible sidebar with `Ctrl+B` and persisted open/closed state
+- Product landing page and documentation site on GitHub Pages
+- Complete NSIS/binary metadata: publisher, copyright, descriptions, category, icons and start menu folder
+
+### Changed
+- Removed the `rmd` wordmark next to the logo in the title bar; the logo mark stands alone
+- Documentation updated to describe the shipped v0.2.1 behaviour
+
+### Fixed
+- Quick Look opened a blank white panel and blocked the app
+- Write mode rendered two file trees
+- User-facing version strings no longer disagree with the installed build
+
+### Guarantees
+- No AI features, no runtime network calls, no design changes beyond these fixes
+
 ## v0.2.0 — 2026-12-03
 
 Windows installer release for issue #30.

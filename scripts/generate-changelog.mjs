@@ -1,0 +1,124 @@
+// Generates the GitHub Pages changelog page from the repository CHANGELOG.md.
+// Keep this dependency-free so it runs in CI with just Node installed.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const source = readFileSync(join(root, "CHANGELOG.md"), "utf8");
+const target = join(root, "docs", "changelog", "index.html");
+
+function escapeHtml(value) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function safeHref(href) {
+  return /^(https:\/\/|#)/.test(href) ? href : "#";
+}
+
+function inline(value) {
+  let out = escapeHtml(value);
+  out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
+  out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_all, text, href) => {
+    return `<a href="${safeHref(href)}">${text}</a>`;
+  });
+  return out;
+}
+
+function slug(value) {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .trim()
+    .replace(/\s+/g, "-");
+}
+
+function renderMarkdown(markdown) {
+  const output = [];
+  let listOpen = false;
+  const closeList = () => {
+    if (listOpen) {
+      output.push("</ul>");
+      listOpen = false;
+    }
+  };
+
+  for (const rawLine of markdown.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) {
+      closeList();
+      continue;
+    }
+    const heading = line.match(/^(#{1,4})\s+(.+)$/);
+    if (heading) {
+      closeList();
+      const level = heading[1].length;
+      output.push(`<h${level} id="${slug(heading[2])}">${inline(heading[2])}</h${level}>`);
+      continue;
+    }
+    if (/^[-*]\s+/.test(line)) {
+      if (!listOpen) {
+        output.push("<ul>");
+        listOpen = true;
+      }
+      output.push(`<li>${inline(line.replace(/^[-*]\s+/, ""))}</li>`);
+      continue;
+    }
+    closeList();
+    output.push(`<p>${inline(line)}</p>`);
+  }
+  closeList();
+  return output.join("\n");
+}
+
+const page = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RMD changelog</title>
+  <meta name="description" content="Release notes for RMD, generated from CHANGELOG.md." />
+  <link rel="icon" href="../assets/rmd-mark.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../assets/styles.css" />
+  <script src="../assets/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../index.html"><img class="brand-mark" src="../assets/rmd-mark.svg" alt="" /><span class="brand-name">RMD</span></a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="../index.html#features">Features</a>
+        <a href="../docs/">Docs</a>
+        <a class="active" href="index.html">Changelog</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href="https://github.com/RamezHany/RMD/releases/latest">Download for Windows</a>
+      <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>
+    </div>
+  </header>
+
+  <main class="wrap docs-content changelog-page">
+${renderMarkdown(source)}
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <nav aria-label="Footer navigation">
+        <a href="../index.html">Home</a>
+        <a href="../docs/">Documentation</a>
+        <a href="https://github.com/RamezHany/RMD/releases">Releases</a>
+      </nav>
+      <small>RMD — by Ramez Hany (Syncode). Apache-2.0.</small>
+    </div>
+  </footer>
+</body>
+</html>
+`;
+
+mkdirSync(dirname(target), { recursive: true });
+writeFileSync(target, page, "utf8");
+console.log(`Generated ${target} from CHANGELOG.md`);

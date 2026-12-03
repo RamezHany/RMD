@@ -24,6 +24,17 @@ jobs:
         with:
           ref: ${{ inputs.tag || github.ref_name }}
 
+      - name: Verify CHANGELOG entry for this release
+        shell: pwsh
+        run: |
+          $tag = '${{ inputs.tag || github.ref_name }}'
+          $version = $tag.TrimStart('v')
+          $changelog = Get-Content -Raw CHANGELOG.md
+          $pattern = "(?m)^## v?$([regex]::Escape($version))\b"
+          if ($changelog -notmatch $pattern) {
+            throw "CHANGELOG.md must have a $version entry before release $tag"
+          }
+
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
