@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { AppStateProvider, useAppState } from "./state/appStore";
 import { TitleBar } from "./components/TitleBar";
 import { StatusBar } from "./components/StatusBar";
@@ -8,11 +8,17 @@ import { SetupScreen } from "./screens/SetupScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { AboutScreen } from "./screens/AboutScreen";
 import { WelcomeScreen } from "./screens/WelcomeScreen";
-import { listenForNativeFileDrops } from "./lib/bridge";
+import {
+  askSaveBeforeClose,
+  finishWindowClose,
+  listenForNativeFileDrops,
+  listenForWindowCloseRequest,
+} from "./lib/bridge";
 import { ShortcutAction, eventMatchesShortcut } from "./lib/shortcuts";
 
 function RmdShell() {
   const quickLookWindow = useQuickLookWindowMode();
+  const closingRef = useRef(false);
   const {
     screen,
     setEditorMode,
@@ -20,6 +26,7 @@ function RmdShell() {
     openFolderPicker,
     saveActiveFile,
     saveActiveFileAs,
+    saveAllDirtyTabs,
     createUntitledFile,
     openSettingsAt,
     openDroppedFile,
@@ -159,6 +166,7 @@ function RmdShell() {
     openFolderPicker,
     saveActiveFile,
     saveActiveFileAs,
+    saveAllDirtyTabs,
     createUntitledFile,
     openSettingsAt,
     setEditorMode,
@@ -168,6 +176,7 @@ function RmdShell() {
     tabs,
     selectTab,
     settings.shortcuts,
+    settings.runInBackground,
     toggleSidebar,
     openQuickLook,
     closeQuickLook,
@@ -191,6 +200,34 @@ function RmdShell() {
       unlisten?.();
     };
   }, [openPathFromDisk]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void listenForWindowCloseRequest(async (event) => {
+      event.preventDefault();
+      if (closingRef.current) return;
+      const dirty = tabs.filter((tab) => tab.content !== tab.savedContent);
+      if (dirty.length > 0) {
+        const choice = await askSaveBeforeClose(dirty.map((tab) => tab.name));
+        if (disposed) return;
+        if (choice === "Cancel") return;
+        if (choice === "Save" && !(await saveAllDirtyTabs())) return;
+      }
+      closingRef.current = true;
+      await finishWindowClose(settings.runInBackground);
+    }).then((stop) => {
+      if (disposed) {
+        stop();
+        return;
+      }
+      unlisten = stop;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [tabs, saveAllDirtyTabs, settings.runInBackground]);
 
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {

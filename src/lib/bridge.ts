@@ -1,7 +1,7 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ask, open, save } from "@tauri-apps/plugin-dialog";
+import { ask, message, open, save } from "@tauri-apps/plugin-dialog";
 
 export interface HeadingItem {
   level: number;
@@ -588,6 +588,45 @@ export async function confirmDiscardChanges(fileName: string): Promise<boolean> 
     });
   }
   return window.confirm(`"${fileName}" has unsaved changes. Discard them?`);
+}
+
+export type CloseChoice = "Save" | "Don't save" | "Cancel";
+
+/** Native three-way close prompt: Save, Don't save, Cancel. */
+export async function askSaveBeforeClose(fileNames: string[]): Promise<CloseChoice> {
+  const list = fileNames.map((name) => `"${name}"`).join(", ");
+  const text = `${list} ${fileNames.length === 1 ? "has" : "have"} unsaved changes. Save before closing?`;
+  if (!isTauriRuntime()) {
+    return window.confirm(`${text} (OK = Save, Cancel = Don't save)`)
+      ? "Save"
+      : "Don't save";
+  }
+  const answer = await message(text, {
+    title: "Unsaved changes",
+    kind: "warning",
+    buttons: { yes: "Save", no: "Don't save", cancel: "Cancel" },
+  });
+  if (answer === "Save") return "Save";
+  if (answer === "Don't save") return "Don't save";
+  return "Cancel";
+}
+
+export async function listenForWindowCloseRequest(
+  onRequest: (event: { preventDefault: () => void }) => void | Promise<void>
+): Promise<() => void> {
+  if (!isTauriRuntime()) return () => undefined;
+  return getCurrentWindow().onCloseRequested(onRequest);
+}
+
+/** Finish a close request after the prompt. Hidden windows keep the tray app alive. */
+export async function finishWindowClose(hideInsteadOfExit: boolean): Promise<void> {
+  if (!isTauriRuntime()) return;
+  const win = getCurrentWindow();
+  if (hideInsteadOfExit) {
+    await win.hide();
+    return;
+  }
+  await win.destroy();
 }
 
 export function openFileFromInput(): Promise<OpenedFileResult | null> {
