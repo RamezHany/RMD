@@ -3,9 +3,12 @@ import rmdMarkUrl from "../assets/rmd-mark.svg";
 import {
   SnapZone,
   detectDesktopPlatform,
+  effectivePreviewTheme,
+  exportHtml,
   isWindowMaximized,
   listenForWindowResize,
   performWindowAction,
+  printDocument,
   snapWindow,
 } from "../lib/bridge";
 import { EditorMode, useAppState } from "../state/appStore";
@@ -48,6 +51,8 @@ export function TitleBar() {
     settings,
     recentFiles,
     openRecentFile,
+    activeTab,
+    renderedHtml,
   } = useAppState();
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -211,6 +216,31 @@ export function TitleBar() {
             >
               <span>Save As…</span>
               <span className="app-menu-shortcut">Ctrl+Shift+S</span>
+            </button>
+            <button
+              type="button"
+              className="app-menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                void printDocument(renderedHtml, effectivePreviewTheme());
+              }}
+            >
+              <span>Print / Export PDF…</span>
+              <span className="app-menu-shortcut">Ctrl+P</span>
+            </button>
+            <button
+              type="button"
+              className="app-menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                void exportHtml(
+                  renderedHtml,
+                  effectivePreviewTheme(),
+                  activeTab?.name ?? "document.md"
+                );
+              }}
+            >
+              <span>Export HTML…</span>
             </button>
             <div className="app-menu-divider" />
             <div className="app-menu-group-label">

@@ -1973,3 +1973,42 @@ a:hover {
   font-size: 12px;
   color: var(--text-muted);
 }
+
+/* Print / Save as PDF: only the rendered document reaches the page. */
+#rmd-print-root {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 16mm;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #rmd-print-root,
+  #rmd-print-root * {
+    visibility: visible !important;
+  }
+
+  #rmd-print-root {
+    display: block;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: var(--paper-bg) !important;
+    color: var(--paper-text) !important;
+  }
+
+  #rmd-print-root .markdown-paper {
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+  }
+}
