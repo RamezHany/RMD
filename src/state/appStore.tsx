@@ -108,6 +108,7 @@ interface AppStateContextValue {
   updateActiveContent: (content: string) => void;
   saveActiveFile: () => Promise<void>;
   saveActiveFileAs: () => Promise<void>;
+  saveAllDirtyTabs: () => Promise<boolean>;
   recentFiles: RecentFileEntry[];
   openRecentFile: (entry: RecentFileEntry) => Promise<void>;
   renderedHtml: string;
@@ -863,6 +864,58 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     trackRecent(created.path, created.name);
   }, [activeTab, trackRecent]);
 
+  const persistTab = useCallback(
+    async (tab: OpenDocumentTab): Promise<boolean> => {
+      if (tab.path.startsWith("sample://") || tab.path.startsWith("untitled://")) {
+        const chosen = await saveFileDialog(tab.name);
+        if (!chosen) return false;
+        const created = await createMarkdownFile(chosen, tab.content);
+        setTabs((prev) =>
+          prev.map((item) =>
+            item.id === tab.id
+              ? {
+                  ...item,
+                  id: created.path,
+                  name: created.name,
+                  path: created.path,
+                  displayPath:
+                    created.path.replace(/\\/g, "/").replace(/\/[^/]+$/, "") || created.path,
+                  savedContent: tab.content,
+                  updatedAgo: "just now",
+                }
+              : item
+          )
+        );
+        setActiveTabId((prev) => (prev === tab.id ? created.path : prev));
+        trackRecent(created.path, created.name);
+        return true;
+      }
+      await saveMarkdownFile(tab.path, tab.content);
+      setTabs((prev) =>
+        prev.map((item) =>
+          item.id === tab.id
+            ? { ...item, savedContent: tab.content, updatedAgo: "just now" }
+            : item
+        )
+      );
+      return true;
+    },
+    [trackRecent]
+  );
+
+  const saveAllDirtyTabs = useCallback(async () => {
+    let saved = true;
+    for (const tab of tabs) {
+      if (!isDirtyTab(tab)) continue;
+      try {
+        if (!(await persistTab(tab))) saved = false;
+      } catch {
+        saved = false;
+      }
+    }
+    return saved;
+  }, [persistTab, tabs]);
+
   const saveActiveFile = useCallback(async () => {
     if (!activeTab) return;
     if (activeTab.path.startsWith("sample://") || activeTab.path.startsWith("untitled://")) {
@@ -957,6 +1010,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     updateActiveContent,
     saveActiveFile,
     saveActiveFileAs,
+    saveAllDirtyTabs,
     recentFiles,
     openRecentFile,
     renderedHtml,
