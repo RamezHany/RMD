@@ -31,6 +31,7 @@ function RmdShell() {
     selectTab,
     settingsReady,
     settings,
+    toggleSidebar,
     openQuickLook,
     closeQuickLook,
     quickLookFile,
@@ -91,6 +92,9 @@ function RmdShell() {
           break;
         case "quickLook":
           openQuickLook();
+          break;
+        case "toggleSidebar":
+          toggleSidebar();
           break;
         case "settings":
           openSettingsAt("general");
@@ -162,6 +166,7 @@ function RmdShell() {
     tabs,
     selectTab,
     settings.shortcuts,
+    toggleSidebar,
     openQuickLook,
     closeQuickLook,
     quickLookFile,

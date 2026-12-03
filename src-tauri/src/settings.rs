@@ -24,6 +24,8 @@ pub struct AppSettings {
     pub run_in_background: bool,
     pub launch_at_login: bool,
     pub preview_theme: String,
+    #[serde(default = "default_sidebar_open")]
+    pub sidebar_open: bool,
     pub editor_font_size: u32,
     pub tab_size: u32,
     pub word_wrap: bool,
@@ -33,6 +35,10 @@ pub struct AppSettings {
     pub shortcuts: HashMap<String, String>,
     pub setup_completed: bool,
     pub recent_files: Vec<RecentFileEntry>,
+}
+
+fn default_sidebar_open() -> bool {
+    true
 }
 
 impl Default for AppSettings {
@@ -46,6 +52,7 @@ impl Default for AppSettings {
             run_in_background: true,
             launch_at_login: false,
             preview_theme: "light".into(),
+            sidebar_open: true,
             editor_font_size: 13,
             tab_size: 2,
             word_wrap: true,
@@ -186,6 +193,22 @@ mod tests {
         save_settings_to_path(&path, &settings).expect("save");
         let loaded = load_settings_from_path(&path);
         assert_eq!(loaded, settings);
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn sidebar_state_round_trips_and_defaults_to_open() {
+        let path = temp_settings_path("sidebar");
+        let mut settings = AppSettings::default();
+        settings.sidebar_open = false;
+        save_settings_to_path(&path, &settings).expect("save");
+        assert!(!load_settings_from_path(&path).sidebar_open);
+
+        let mut legacy: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).expect("read")).expect("parse");
+        legacy.as_object_mut().expect("object").remove("sidebarOpen");
+        fs::write(&path, serde_json::to_string(&legacy).expect("serialize")).expect("write legacy");
+        assert!(load_settings_from_path(&path).sidebar_open);
         let _ = fs::remove_file(&path);
     }
 }

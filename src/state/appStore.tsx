@@ -56,6 +56,7 @@ export interface RmdSettings {
   runInBackground: boolean;
   launchAtLogin: boolean;
   previewTheme: "light" | "dark";
+  sidebarOpen: boolean;
   editorFontSize: number;
   tabSize: number;
   wordWrap: boolean;
@@ -86,6 +87,7 @@ interface AppStateContextValue {
   setSettingsSection: (section: SettingsSection) => void;
   settings: RmdSettings;
   updateSettings: (patch: Partial<RmdSettings>) => void;
+  toggleSidebar: () => void;
   setupCompleted: boolean;
   completeSetup: () => void;
   settingsReady: boolean;
@@ -137,6 +139,7 @@ const DEFAULT_SETTINGS: RmdSettings = {
   runInBackground: DEFAULT_PERSISTED_SETTINGS.runInBackground,
   launchAtLogin: DEFAULT_PERSISTED_SETTINGS.launchAtLogin,
   previewTheme: DEFAULT_PERSISTED_SETTINGS.previewTheme,
+  sidebarOpen: DEFAULT_PERSISTED_SETTINGS.sidebarOpen,
   editorFontSize: DEFAULT_PERSISTED_SETTINGS.editorFontSize,
   tabSize: DEFAULT_PERSISTED_SETTINGS.tabSize,
   wordWrap: DEFAULT_PERSISTED_SETTINGS.wordWrap,
@@ -155,6 +158,7 @@ function toRmdSettings(persisted: PersistedAppSettings): RmdSettings {
     runInBackground: persisted.runInBackground,
     launchAtLogin: persisted.launchAtLogin,
     previewTheme: persisted.previewTheme,
+    sidebarOpen: persisted.sidebarOpen,
     editorFontSize: persisted.editorFontSize,
     tabSize: persisted.tabSize,
     wordWrap: persisted.wordWrap,
@@ -388,6 +392,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     },
     [persistSettings, recentFiles, setupCompleted]
   );
+
+  const toggleSidebar = useCallback(() => {
+    setSettings((prev) => {
+      const next = { ...prev, sidebarOpen: !prev.sidebarOpen };
+      persistSettings(next, setupCompleted, recentFiles);
+      return next;
+    });
+  }, [persistSettings, setupCompleted, recentFiles]);
 
   const completeSetup = useCallback(() => {
     setSetupCompleted(true);
@@ -924,6 +936,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setSettingsSection,
     settings,
     updateSettings,
+    toggleSidebar,
     setupCompleted,
     completeSetup,
     settingsReady,

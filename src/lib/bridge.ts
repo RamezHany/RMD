@@ -298,6 +298,7 @@ export interface PersistedAppSettings {
   runInBackground: boolean;
   launchAtLogin: boolean;
   previewTheme: "light" | "dark";
+  sidebarOpen: boolean;
   editorFontSize: number;
   tabSize: number;
   wordWrap: boolean;
@@ -317,6 +318,7 @@ export const DEFAULT_PERSISTED_SETTINGS: PersistedAppSettings = {
   runInBackground: true,
   launchAtLogin: false,
   previewTheme: "light",
+  sidebarOpen: true,
   editorFontSize: 13,
   tabSize: 2,
   wordWrap: true,
@@ -339,6 +341,7 @@ function normalizePersistedSettings(raw: Partial<PersistedAppSettings> | null | 
   if (merged.previewTheme !== "light" && merged.previewTheme !== "dark") {
     merged.previewTheme = "light";
   }
+  if (typeof merged.sidebarOpen !== "boolean") merged.sidebarOpen = true;
   return merged;
 }
 

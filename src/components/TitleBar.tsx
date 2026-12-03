@@ -26,6 +26,7 @@ export function TitleBar() {
     saveActiveFile,
     saveActiveFileAs,
     openQuickLook,
+    toggleSidebar,
     openSettingsAt,
   } = useAppState();
 
@@ -293,6 +294,18 @@ export function TitleBar() {
           <>
             {screen === "editor" && (
               <>
+                <button
+                  type="button"
+                  className="icon-action-btn"
+                  title="Toggle sidebar (Ctrl+B)"
+                  aria-label="Toggle sidebar"
+                  onClick={toggleSidebar}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path d="M9 4v16" />
+                  </svg>
+                </button>
                 <button
                   type="button"
                   className="icon-action-btn"
