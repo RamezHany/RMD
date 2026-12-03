@@ -2,6 +2,7 @@ import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
 
 export interface MarkdownPreviewHandle {
   scrollToHeading: (id: string) => void;
+  setScrollRatio: (ratio: number) => void;
 }
 
 interface MarkdownPreviewProps {
@@ -30,6 +31,12 @@ export const MarkdownPreview = forwardRef<MarkdownPreviewHandle, MarkdownPreview
         if (target) {
           target.scrollIntoView({ behavior: "smooth", block: "start" });
         }
+      },
+      setScrollRatio(ratio: number) {
+        const el = containerRef.current;
+        if (!el) return;
+        const max = el.scrollHeight - el.clientHeight;
+        el.scrollTop = Math.max(0, Math.min(1, ratio)) * Math.max(0, max);
       },
     }));
 

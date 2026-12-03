@@ -10,6 +10,8 @@ import { CursorPosition } from "../state/appStore";
 
 export interface CodeEditorHandle {
   jumpToLine: (line: number) => void;
+  getScrollRatio: () => number;
+  setScrollRatio: (ratio: number) => void;
 }
 
 interface CodeEditorProps {
@@ -19,6 +21,7 @@ interface CodeEditorProps {
   showLineNumbers: boolean;
   onChange: (value: string) => void;
   onCursorChange: (pos: CursorPosition) => void;
+  onScroll?: (ratio: number) => void;
 }
 
 const rmdHighlightStyle = HighlightStyle.define([
@@ -87,7 +90,7 @@ function buildRmdTheme(fontSize: number) {
 }
 
 export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor(
-  { value, fontSize, wordWrap, showLineNumbers, onChange, onCursorChange },
+  { value, fontSize, wordWrap, showLineNumbers, onChange, onCursorChange, onScroll },
   ref
 ) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -97,10 +100,12 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
   const gutterCompartment = useRef(new Compartment());
   const onChangeRef = useRef(onChange);
   const onCursorRef = useRef(onCursorChange);
+  const onScrollRef = useRef(onScroll);
   const isInternalSync = useRef(false);
 
   onChangeRef.current = onChange;
   onCursorRef.current = onCursorChange;
+  onScrollRef.current = onScroll;
 
   useImperativeHandle(ref, () => ({
     jumpToLine(line: number) {
@@ -113,6 +118,18 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
         effects: EditorView.scrollIntoView(lineObj.from, { y: "start", yMargin: 24 }),
       });
       view.focus();
+    },
+    getScrollRatio() {
+      const el = viewRef.current?.scrollDOM;
+      if (!el) return 0;
+      const max = el.scrollHeight - el.clientHeight;
+      return max > 0 ? el.scrollTop / max : 0;
+    },
+    setScrollRatio(ratio: number) {
+      const el = viewRef.current?.scrollDOM;
+      if (!el) return;
+      const max = el.scrollHeight - el.clientHeight;
+      el.scrollTop = Math.max(0, Math.min(1, ratio)) * Math.max(0, max);
     },
   }));
 
@@ -152,6 +169,13 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     const view = new EditorView({ state, parent: hostRef.current });
     viewRef.current = view;
 
+    const reportScroll = () => {
+      const el = view.scrollDOM;
+      const max = el.scrollHeight - el.clientHeight;
+      onScrollRef.current?.(max > 0 ? el.scrollTop / max : 0);
+    };
+    view.scrollDOM.addEventListener("scroll", reportScroll, { passive: true });
+
     const head = state.selection.main.head;
     const lineObj = state.doc.lineAt(head);
     onCursorRef.current({
@@ -161,6 +185,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     });
 
     return () => {
+      view.scrollDOM.removeEventListener("scroll", reportScroll);
       view.destroy();
       viewRef.current = null;
     };
