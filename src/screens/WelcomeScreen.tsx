@@ -20,6 +20,8 @@ export function WelcomeScreen() {
     openDroppedFile,
     recentFiles,
     openRecentFile,
+    launchNotice,
+    clearLaunchNotice,
   } = useAppState();
   const [dragOver, setDragOver] = useState(false);
 
@@ -63,6 +65,12 @@ export function WelcomeScreen() {
       <img src={rmdMonogramUrl} alt="RMD" className="welcome-monogram" />
       <h1 className="welcome-title">rmd</h1>
       <p className="welcome-subtitle">Markdown, designed.</p>
+
+      {launchNotice && (
+        <p className="welcome-drop-hint" role="alert" onClick={clearLaunchNotice}>
+          {launchNotice}
+        </p>
+      )}
 
       <div className="welcome-cta-row">
         <button
