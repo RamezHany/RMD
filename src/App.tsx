@@ -42,6 +42,9 @@ function RmdShell() {
     openQuickLook,
     closeQuickLook,
     quickLookFile,
+    saveError,
+    dismissSaveError,
+    saveTabAs,
   } = useAppState();
 
   useEffect(() => {
@@ -266,6 +269,26 @@ function RmdShell() {
       onDrop={handleWindowDrop}
     >
       <TitleBar />
+      {saveError && (
+        <div className="file-conflict-banner" role="alert">
+          <div className="file-conflict-banner__copy">
+            <strong>Save failed</strong>
+            <span>{saveError.message}</span>
+          </div>
+          <div className="file-conflict-banner__actions">
+            <button
+              type="button"
+              className="rh-btn rh-btn--primary"
+              onClick={() => void saveTabAs(saveError.tabId)}
+            >
+              Save As…
+            </button>
+            <button type="button" className="rh-btn rh-btn--ghost" onClick={dismissSaveError}>
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
       <main className="app-body">
         {screen === "setup" && <SetupScreen />}
         {screen === "welcome" && <WelcomeScreen />}

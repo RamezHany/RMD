@@ -22,6 +22,7 @@ export interface OpenedFileResult {
   name: string;
   content: string;
   sizeBytes: number;
+  readOnly: boolean;
 }
 
 export function isTauriRuntime(): boolean {
@@ -385,6 +386,7 @@ interface RustFileDocument {
   name: string;
   content: string;
   size_bytes: number;
+  read_only: boolean;
 }
 
 function toOpenedFile(doc: RustFileDocument): OpenedFileResult {
@@ -393,6 +395,7 @@ function toOpenedFile(doc: RustFileDocument): OpenedFileResult {
     name: doc.name,
     content: doc.content,
     sizeBytes: doc.size_bytes,
+    readOnly: doc.read_only,
   };
 }
 
@@ -459,6 +462,7 @@ export async function createMarkdownFile(path: string, content: string): Promise
     name: fileNameFromPath(path),
     content,
     sizeBytes: new TextEncoder().encode(content).length,
+    readOnly: false,
   };
 }
 
@@ -590,6 +594,18 @@ export async function confirmDiscardChanges(fileName: string): Promise<boolean> 
   return window.confirm(`"${fileName}" has unsaved changes. Discard them?`);
 }
 
+/** Offer Save As after a failed write instead of silently dropping the edit. */
+export async function askSaveAsAfterFailure(fileName: string, detail: string): Promise<boolean> {
+  const text = `Could not save "${fileName}".\n${detail}\n\nSave a copy with Save As?`;
+  if (!isTauriRuntime()) return window.confirm(text);
+  const answer = await message(text, {
+    title: "Save failed",
+    kind: "error",
+    buttons: { ok: "Save As…", cancel: "Cancel" },
+  });
+  return answer === "Save As…";
+}
+
 export type CloseChoice = "Save" | "Don't save" | "Cancel";
 
 /** Native three-way close prompt: Save, Don't save, Cancel. */
@@ -646,6 +662,7 @@ export function openFileFromInput(): Promise<OpenedFileResult | null> {
         name: file.name,
         content,
         sizeBytes: file.size,
+        readOnly: false,
       });
     };
     input.click();

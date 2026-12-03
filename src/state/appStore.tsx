@@ -11,6 +11,7 @@ import {
   LaunchTarget,
   PersistedAppSettings,
   RecentFileEntry,
+  askSaveAsAfterFailure,
   confirmDiscardChanges,
   createMarkdownFile,
   getLaunchTarget,
@@ -45,6 +46,7 @@ export interface OpenDocumentTab {
   content: string;
   savedContent: string;
   updatedAgo: string;
+  readOnly: boolean;
 }
 
 export interface RmdSettings {
@@ -129,6 +131,9 @@ interface AppStateContextValue {
   applyLaunchTarget: (target: LaunchTarget) => Promise<void>;
   fileConflict: FileConflictState | null;
   resolveFileConflict: (choice: "reload" | "keep") => Promise<void>;
+  saveError: { tabId: string; message: string } | null;
+  dismissSaveError: () => void;
+  saveTabAs: (tabId: string) => Promise<boolean>;
 }
 
 const DEFAULT_SETTINGS: RmdSettings = {
@@ -262,6 +267,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [launchNotice, setLaunchNotice] = useState<string | null>(null);
   const [launchHandled, setLaunchHandled] = useState(false);
   const [fileConflict, setFileConflict] = useState<FileConflictState | null>(null);
+  const [saveError, setSaveError] = useState<{ tabId: string; message: string } | null>(null);
 
   const [tabs, setTabs] = useState<OpenDocumentTab[]>(() => [
     {
@@ -272,6 +278,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       content: readmeFile.content ?? "",
       savedContent: readmeFile.content ?? "",
       updatedAgo: readmeFile.updatedAgo ?? "just now",
+      readOnly: false,
     },
     {
       id: guideFile.id,
@@ -281,6 +288,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       content: guideFile.content ?? "",
       savedContent: guideFile.content ?? "",
       updatedAgo: guideFile.updatedAgo ?? "1d",
+      readOnly: false,
     },
   ]);
   const [activeTabId, setActiveTabId] = useState<string | null>(readmeFile.id);
@@ -300,6 +308,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           content: readmeFile.content ?? "",
           savedContent: readmeFile.content ?? "",
           updatedAgo: "2 h ago",
+          readOnly: false,
         }
       : null
   );
@@ -486,6 +495,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           content: file.content,
           savedContent: file.content,
           updatedAgo: file.updatedAgo ?? "just now",
+          readOnly: false,
         });
         if (!file.path.startsWith("sample://")) {
           trackRecent(file.path, file.name);
@@ -501,6 +511,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           content: opened.content,
           savedContent: opened.content,
           updatedAgo: "just now",
+          readOnly: opened.readOnly,
         });
         trackRecent(opened.path, opened.name);
       });
@@ -520,6 +531,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         content,
         savedContent: content,
         updatedAgo: "just now",
+        readOnly: false,
       });
       if (path && !path.startsWith("untitled://")) {
         trackRecent(path, name);
@@ -539,6 +551,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         content: opened.content,
         savedContent: opened.content,
         updatedAgo: "just now",
+        readOnly: opened.readOnly,
       });
       trackRecent(opened.path, opened.name);
     },
@@ -556,6 +569,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       content: opened.content,
       savedContent: opened.content,
       updatedAgo: "just now",
+      readOnly: opened.readOnly,
     });
     trackRecent(opened.path, opened.name);
   }, [trackRecent, upsertTab]);
@@ -606,6 +620,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           content: opened.content,
           savedContent: opened.content,
           updatedAgo: "just now",
+          readOnly: opened.readOnly,
         };
         setTabs((prev) => {
           const existing = prev.find((item) => item.path === tab.path);
@@ -831,8 +846,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             )
           );
           setFileConflict((prev) => (prev?.tabId === activeTab.id ? null : prev));
-        } catch {
-          // Leave the tab dirty; user can save manually.
+          setSaveError((prev) => (prev?.tabId === activeTab.id ? null : prev));
+        } catch (error) {
+          // Leave the tab dirty and surface the failure instead of swallowing it.
+          const detail = error instanceof Error ? error.message : String(error);
+          setSaveError({ tabId: activeTab.id, message: detail });
         }
       })();
     }, 800);
@@ -840,55 +858,47 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearTimeout(handle);
   }, [activeTab, settings.autosave]);
 
+  const saveTabAs = useCallback(
+    async (tabId: string): Promise<boolean> => {
+      const tab = tabs.find((item) => item.id === tabId);
+      if (!tab) return false;
+      const chosen = await saveFileDialog(tab.name);
+      if (!chosen) return false;
+      const created = await createMarkdownFile(chosen, tab.content);
+      setTabs((prev) =>
+        prev.map((item) =>
+          item.id === tabId
+            ? {
+                ...item,
+                id: created.path,
+                name: created.name,
+                path: created.path,
+                displayPath:
+                  created.path.replace(/\\/g, "/").replace(/\/[^/]+$/, "") || created.path,
+                savedContent: tab.content,
+                updatedAgo: "just now",
+                readOnly: false,
+              }
+            : item
+        )
+      );
+      setActiveTabId((prev) => (prev === tabId ? created.path : prev));
+      setSaveError((prev) => (prev?.tabId === tabId ? null : prev));
+      trackRecent(created.path, created.name);
+      return true;
+    },
+    [tabs, trackRecent]
+  );
+
   const saveActiveFileAs = useCallback(async () => {
     if (!activeTab) return;
-    const chosen = await saveFileDialog(activeTab.name);
-    if (!chosen) return;
-    const created = await createMarkdownFile(chosen, activeTab.content);
-    setTabs((prev) =>
-      prev.map((tab) =>
-        tab.id === activeTab.id
-          ? {
-              ...tab,
-              id: created.path,
-              name: created.name,
-              path: created.path,
-              displayPath: created.path.replace(/\\/g, "/").replace(/\/[^/]+$/, "") || created.path,
-              savedContent: activeTab.content,
-              updatedAgo: "just now",
-            }
-          : tab
-      )
-    );
-    setActiveTabId(created.path);
-    trackRecent(created.path, created.name);
-  }, [activeTab, trackRecent]);
+    await saveTabAs(activeTab.id);
+  }, [activeTab, saveTabAs]);
 
   const persistTab = useCallback(
     async (tab: OpenDocumentTab): Promise<boolean> => {
       if (tab.path.startsWith("sample://") || tab.path.startsWith("untitled://")) {
-        const chosen = await saveFileDialog(tab.name);
-        if (!chosen) return false;
-        const created = await createMarkdownFile(chosen, tab.content);
-        setTabs((prev) =>
-          prev.map((item) =>
-            item.id === tab.id
-              ? {
-                  ...item,
-                  id: created.path,
-                  name: created.name,
-                  path: created.path,
-                  displayPath:
-                    created.path.replace(/\\/g, "/").replace(/\/[^/]+$/, "") || created.path,
-                  savedContent: tab.content,
-                  updatedAgo: "just now",
-                }
-              : item
-          )
-        );
-        setActiveTabId((prev) => (prev === tab.id ? created.path : prev));
-        trackRecent(created.path, created.name);
-        return true;
+        return saveTabAs(tab.id);
       }
       await saveMarkdownFile(tab.path, tab.content);
       setTabs((prev) =>
@@ -898,9 +908,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             : item
         )
       );
+      setSaveError((prev) => (prev?.tabId === tab.id ? null : prev));
       return true;
     },
-    [trackRecent]
+    [saveTabAs]
   );
 
   const saveAllDirtyTabs = useCallback(async () => {
@@ -922,16 +933,25 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       await saveActiveFileAs();
       return;
     }
-    await saveMarkdownFile(activeTab.path, activeTab.content);
-    setTabs((prev) =>
-      prev.map((tab) =>
-        tab.id === activeTab.id
-          ? { ...tab, savedContent: tab.content, updatedAgo: "just now" }
-          : tab
-      )
-    );
-    trackRecent(activeTab.path, activeTab.name);
-  }, [activeTab, saveActiveFileAs, trackRecent]);
+    try {
+      await saveMarkdownFile(activeTab.path, activeTab.content);
+      setTabs((prev) =>
+        prev.map((tab) =>
+          tab.id === activeTab.id
+            ? { ...tab, savedContent: tab.content, updatedAgo: "just now" }
+            : tab
+        )
+      );
+      setSaveError((prev) => (prev?.tabId === activeTab.id ? null : prev));
+      trackRecent(activeTab.path, activeTab.name);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      setSaveError({ tabId: activeTab.id, message: detail });
+      if (await askSaveAsAfterFailure(activeTab.name, detail)) {
+        await saveTabAs(activeTab.id);
+      }
+    }
+  }, [activeTab, saveActiveFileAs, saveTabAs, trackRecent]);
 
   const openQuickLook = useCallback(
     (file?: WorkspaceFileNode) => {
@@ -948,6 +968,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           content: file.content ?? "",
           savedContent: file.content ?? "",
           updatedAgo: file.updatedAgo ?? "2 h ago",
+          readOnly: false,
         });
         return;
       }
@@ -979,6 +1000,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const clearLaunchNotice = useCallback(() => setLaunchNotice(null), []);
+  const dismissSaveError = useCallback(() => setSaveError(null), []);
 
   const value: AppStateContextValue = {
     screen,
@@ -1031,6 +1053,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     applyLaunchTarget,
     fileConflict,
     resolveFileConflict,
+    saveError,
+    dismissSaveError,
+    saveTabAs,
   };
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

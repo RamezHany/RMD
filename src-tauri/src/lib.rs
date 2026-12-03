@@ -20,6 +20,20 @@ pub struct FileDocument {
     pub name: String,
     pub content: String,
     pub size_bytes: u64,
+    pub read_only: bool,
+}
+
+fn is_read_only(metadata: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_READONLY: u32 = 0x1;
+        metadata.file_attributes() & FILE_ATTRIBUTE_READONLY != 0
+    }
+    #[cfg(not(windows))]
+    {
+        metadata.permissions().readonly()
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -57,11 +71,22 @@ fn read_file(path: String) -> Result<FileDocument, String> {
         name,
         content,
         size_bytes: metadata.len(),
+        read_only: is_read_only(&metadata),
     })
 }
 
 fn write_file_inner(path: &str, content: &str) -> Result<(), String> {
     let file_path = Path::new(path);
+    match fs::metadata(file_path) {
+        Ok(metadata) if is_read_only(&metadata) => {
+            return Err(format!(
+                "Could not save {path}: the file is read-only. Use Save As to write a copy."
+            ));
+        }
+        Ok(_) => {}
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+        Err(err) => return Err(format!("Could not inspect {path}: {err}")),
+    }
     let parent = file_path.parent().filter(|p| !p.as_os_str().is_empty());
     let dir = parent.unwrap_or_else(|| Path::new("."));
     let file_name = file_path
@@ -263,6 +288,22 @@ mod tests {
         write_file_inner(&path, "two").expect("second write");
         let content = fs::read_to_string(&path).expect("read back");
         assert_eq!(content, "two");
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn write_file_rejects_read_only_file() {
+        let path = temp_path("readonly.md");
+        write_file_inner(&path, "one").expect("create");
+        let mut permissions = fs::metadata(&path).expect("metadata").permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&path, permissions).expect("set read-only");
+        let error = write_file_inner(&path, "two").expect_err("read-only save must fail");
+        assert!(error.contains("read-only"), "unexpected error: {error}");
+        let mut permissions = fs::metadata(&path).expect("metadata").permissions();
+        permissions.set_readonly(false);
+        fs::set_permissions(&path, permissions).expect("restore permissions");
+        assert_eq!(fs::read_to_string(&path).expect("read back"), "one");
         let _ = fs::remove_file(path);
     }
 

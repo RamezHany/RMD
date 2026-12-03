@@ -335,6 +335,7 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
           <div className="write-sheet" style={{ transform: `scale(${zoomScale})` }}>
             <div className="write-sheet-meta">
               {docTitle} · edited {activeTab?.updatedAgo ?? "just now"} · Write mode
+              {activeTab?.readOnly ? " · Read-only — use Save As to edit a copy" : ""}
             </div>
             {editor && (
               <BubbleMenu

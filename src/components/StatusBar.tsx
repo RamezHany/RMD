@@ -1,7 +1,8 @@
 import { useAppState } from "../state/appStore";
 
 export function StatusBar() {
-  const { screen, editorMode, cursor } = useAppState();
+  const { screen, editorMode, cursor, activeTab } = useAppState();
+  const readOnlyTag = activeTab?.readOnly ? "Read-only · " : "";
 
   if (screen === "about") {
     return (
@@ -30,7 +31,7 @@ export function StatusBar() {
   if (editorMode === "write") {
     return (
       <footer className="statusbar statusbar--muted">
-        <span>Write mode · edits save as Markdown · No AI build</span>
+        <span>{readOnlyTag}Write mode · edits save as Markdown · No AI build</span>
         <span style={{ color: "var(--text-faint)" }}>
           Ln {cursor.line}, Col {cursor.col} · UTF-8
         </span>
@@ -44,7 +45,7 @@ export function StatusBar() {
         <span>
           Ln {cursor.line}, Col {cursor.col} · UTF-8 · Markdown · {cursor.lineCount} lines
         </span>
-        <span>Code mode — Ctrl+Shift+V switches to Split (live preview)</span>
+        <span>{readOnlyTag}Code mode — Ctrl+Shift+V switches to Split (live preview)</span>
       </footer>
     );
   }
@@ -54,7 +55,7 @@ export function StatusBar() {
       <span>
         Ln {cursor.line}, Col {cursor.col} · UTF-8 · Markdown · {cursor.lineCount} lines
       </span>
-      <span style={{ color: "var(--text-faint)" }}>Split mode · Live preview</span>
+      <span style={{ color: "var(--text-faint)" }}>{readOnlyTag}Split mode · Live preview</span>
     </footer>
   );
 }
