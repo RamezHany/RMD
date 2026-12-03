@@ -1,4 +1,11 @@
-import { forwardRef, useImperativeHandle, useMemo, useRef, type MouseEvent } from "react";
+import {
+  forwardRef,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type MouseEvent,
+} from "react";
 import { confirmOpenExternalUrl, openExternalUrl } from "../lib/bridge";
 
 export interface MarkdownPreviewHandle {
@@ -51,16 +58,25 @@ export const MarkdownPreview = forwardRef<MarkdownPreviewHandle, MarkdownPreview
       return metaHtml + html;
     }, [html, metaLine]);
 
-    const handleScroll = () => {
+    const reportScroll = () => {
       if (!onScrollProgress || !containerRef.current) return;
       const el = containerRef.current;
       const maxScroll = el.scrollHeight - el.clientHeight;
-      if (maxScroll <= 0) {
-        onScrollProgress(100);
-        return;
-      }
-      onScrollProgress(Math.round((el.scrollTop / maxScroll) * 100));
+      onScrollProgress(
+        maxScroll <= 0 ? 100 : Math.round((el.scrollTop / maxScroll) * 100)
+      );
     };
+
+    // Short documents never fire a scroll event. Report once on load and again
+    // when the paper or the window size changes.
+    useLayoutEffect(() => {
+      const el = containerRef.current;
+      if (!el || !onScrollProgress) return;
+      reportScroll();
+      const observer = new ResizeObserver(reportScroll);
+      observer.observe(el);
+      return () => observer.disconnect();
+    }, [html, metaLine, onScrollProgress]);
 
     const handleClick = (e: MouseEvent<HTMLDivElement>) => {
       const anchor = (e.target as HTMLElement).closest("a[href]");
@@ -86,7 +102,7 @@ export const MarkdownPreview = forwardRef<MarkdownPreviewHandle, MarkdownPreview
       <div
         ref={containerRef}
         className={`markdown-paper markdown-paper--${variant}`}
-        onScroll={handleScroll}
+        onScroll={reportScroll}
         onClick={handleClick}
       >
         <div dangerouslySetInnerHTML={{ __html: renderedWithMeta }} />
