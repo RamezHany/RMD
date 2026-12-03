@@ -2,11 +2,18 @@
 
 **A Markdown editor & viewer with taste — built for READMEs.**
 
-RMD is a cross-platform (Windows · macOS · Linux) Markdown editor and viewer with a built-in, fully offline mini model that helps you *design* your documents — badges, headers, tables, layout — instead of just typing them.
+RMD is a fast, lightweight Markdown editor and viewer for people who just want to *look* at a `.md` file — rendered properly, GitHub-faithful — and edit it when they need to, without opening a heavy editor or uploading it somewhere.
 
-> ✅ **Status: v0.1.0 released** — editor & viewer only (no AI). See [CHANGELOG.md](CHANGELOG.md) and [docs/v0.1-release-audit.md](docs/v0.1-release-audit.md).
+> ✅ **Latest release: [v0.2.1](https://github.com/RamezHany/RMD/releases/tag/v0.2.1)** — Windows installer, proper app metadata, collapsible sidebar, Quick Look fixes. **v0.2.2 is in progress** (a full QA-hardening pass). See [CHANGELOG.md](CHANGELOG.md).
 >
-> 🤖 **Release note:** v0.1 ships **without the AI assistant**. The offline model arrives in a later release (#13–#15).
+> 🌐 **Website & docs: [ramezhany.github.io/RMD](https://ramezhany.github.io/RMD/)**
+>
+> 🤖 **Release note:** current releases ship **without the AI assistant**. The built-in offline model is on the roadmap (phases 3–4, issues #13–#15) — it will propose changes one section at a time, as a diff you accept or reject. It will never rewrite your whole file, and it runs 100% locally.
+
+## Download
+
+- **Windows:** download `RMD_0.2.1_x64-setup.exe` from the [v0.2.1 release](https://github.com/RamezHany/RMD/releases/tag/v0.2.1) (or grab the newest from [Releases](https://github.com/RamezHany/RMD/releases)). The installer registers RMD as a `.md` / `.markdown` handler, so double-clicking a Markdown file opens it in RMD.
+- **macOS / Linux:** build from source for now (see [Build](#build)).
 
 ## The story
 
@@ -18,34 +25,46 @@ There was a polished Windows app that did exactly this: fast, light, pixel-faith
 
 So I'm building it myself.
 
-## Why RMD?
+## Features (shipped)
 
-- **GitHub-faithful preview.** What you see is what GitHub renders — SVG badges, shields, relative images, tables, syntax highlighting.
-- **An assistant that only suggests (post-v0.1).** The built-in model proposes changes **one section at a time**, presented as a diff you accept or reject. It never rewrites your whole file.
-- **100% offline.** The model runs locally on CPU. No accounts, no cloud, no telemetry — your files never leave your machine.
-- **Fast and small.** A Rust core with a native webview: a ~10 MB app, and a 1 MB file opens in under a second.
+- **Four modes** — **Code** (CodeMirror 6), **Write** (rich text, TipTap), **Split** (edit + live preview), **Read** (clean reading view).
+- **Quick Look** — select a `.md` file, press Space: the rendered page opens instantly in a dedicated window.
+- **GitHub-faithful preview** — what you see is what GitHub renders: tables, alerts, task lists, SVG badges and shields, relative images, syntax highlighting.
+- **Made for opening files fast** — double-click a `.md` file (Windows), run `rmd file.md`, or pass `--quick-look`. A second launch forwards the file into the already-running window (single instance).
+- **Autosave** with an external-change conflict banner — if the file changes on disk while you edit, RMD tells you instead of silently overwriting.
+- **Reading comforts** — table of contents, light/dark themes, collapsible sidebar, customizable keyboard shortcuts, in-editor find.
+- **100% offline** — no accounts, no cloud, no telemetry. The app makes **no runtime network calls** (enforced by CSP `connect-src 'none'`); your files never leave your machine.
+- **Fast and small** — a Rust core with a native webview; a 1 MB Markdown file opens and renders in under a second.
 
 ## Stack
 
 | Layer | Choice |
 |---|---|
 | App shell | Tauri 2 (Rust) |
-| UI | TypeScript · React · CodeMirror 6 |
+| UI | TypeScript · React · CodeMirror 6 · TipTap |
 | Rendering | pulldown-cmark + ammonia (sanitized HTML) |
 | File watching | notify |
-| AI model | llama.cpp · Qwen2.5-Coder-1.5B (GGUF, Q4) — LoRA fine-tuned on README design pairs |
+| AI model *(roadmap)* | llama.cpp · Qwen2.5-Coder-1.5B (GGUF, Q4) — LoRA fine-tuned on README design pairs |
 
 ## Roadmap
 
 - [x] **Design — done:** the complete UI/UX in Figma — app screens, Quick Look, landing page and docs (see [Design](#design) below)
-
-- [ ] **Phase 0** — Tauri scaffold; open a file from the terminal: `rmd file.md`
-- [ ] **Phase 1** — Viewer: GitHub-style rendering, table of contents, light/dark themes
-- [ ] **Phase 2** — Editor: split live preview, autosave → **v0.1 release (editor & viewer — no AI)**
+- [x] **Phase 0** — Tauri scaffold; open a file from the terminal: `rmd file.md`
+- [x] **Phase 1** — Viewer: GitHub-style rendering, table of contents, light/dark themes
+- [x] **Phase 2** — Editor: split live preview, autosave → **v0.1.0 (editor & viewer — no AI)**
+- [x] **v0.2.x** — Windows installer + default `.md` handler (v0.2.0) · metadata, sidebar, Quick Look fixes, landing page & docs (v0.2.1) · QA-hardening pass (v0.2.2, in progress)
 - [ ] **Phase 3** — *(post-v0.1)* Local model: section-level suggestions with a diff view
 - [ ] **Phase 4** — *(post-v0.1)* LoRA fine-tune + model evaluation
 
 Full details: [docs/SPEC.md](docs/SPEC.md)
+
+## Build
+
+```bash
+npm install
+npm run tauri dev     # development
+npm run tauri build   # production build
+```
 
 ## Design
 
@@ -56,7 +75,7 @@ The full UI/UX is designed in Figma, in the RH brand (navy, silver, blue):
 - **App** — Welcome, the editor (Code · Write · Split · Read modes), the viewer, **Quick Look** (select a .md file, press Space — the rendered page opens instantly), first-run setup, and settings.
 - **Web** — the landing page, and the documentation site design (the docs cover both the product and the project's code structure).
 
-The v0.1 screens ship without the AI assistant, exactly as the release note above says.
+The current screens ship without the AI assistant, exactly as the release note above says.
 
 ## Contributing
 
