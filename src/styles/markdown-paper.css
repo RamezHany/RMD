@@ -201,8 +201,13 @@
   color: var(--paper-muted);
 }
 
-.markdown-paper th:last-child,
-.markdown-paper td:last-child {
+.markdown-paper th[data-align="left"],
+.markdown-paper td[data-align="left"] {
+  text-align: left;
+}
+
+.markdown-paper th[data-align="right"],
+.markdown-paper td[data-align="right"] {
   text-align: right;
 }
 
