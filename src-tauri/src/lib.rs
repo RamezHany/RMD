@@ -1,5 +1,6 @@
 mod launch;
 pub mod markdown;
+mod os_integration;
 mod quicklook;
 mod settings;
 mod watcher;
@@ -179,7 +180,6 @@ fn get_launch_target(state: State<'_, LaunchState>) -> LaunchTarget {
 }
 
 pub fn run() {
-    // TODO(issue): Handle OS file associations / autostart from settings.
     let initial_launch = parse_env_launch_args();
 
     tauri::Builder::default()
@@ -197,13 +197,17 @@ pub fn run() {
             let _ = app.emit("rmd://open-launch-target", target);
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![]),
+        ))
         .manage(LaunchState::new(initial_launch.clone()))
         .manage(FileWatcherState::default())
         .manage(QuickLookState::default())
         .setup(move |app| {
             let handle = app.handle().clone();
             quicklook::maybe_open_from_launch(&handle, &initial_launch);
-            // Tray keeps Quick Look reachable while run-in-background is preferred.
             let _ = quicklook::setup_tray(&handle);
             Ok(())
         })
@@ -220,7 +224,9 @@ pub fn run() {
             quicklook::show_quick_look,
             quicklook::close_quick_look,
             quicklook::promote_quick_look_to_editor,
-            quicklook::probe_explorer_markdown_selection
+            quicklook::probe_explorer_markdown_selection,
+            os_integration::set_launch_at_login,
+            os_integration::set_markdown_file_association
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
