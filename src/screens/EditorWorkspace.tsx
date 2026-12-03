@@ -103,6 +103,7 @@ export function EditorWorkspace() {
             ref={codeEditorRef}
             value={activeTab?.content ?? ""}
             fontSize={settings.editorFontSize}
+            tabSize={settings.tabSize}
             wordWrap={settings.wordWrap}
             showLineNumbers={settings.lineNumbers}
             onChange={updateActiveContent}
@@ -124,6 +125,7 @@ export function EditorWorkspace() {
               ref={codeEditorRef}
               value={activeTab?.content ?? ""}
               fontSize={settings.editorFontSize}
+              tabSize={settings.tabSize}
               wordWrap={settings.wordWrap}
               showLineNumbers={settings.lineNumbers}
               onChange={updateActiveContent}

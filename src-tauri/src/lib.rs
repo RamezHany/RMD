@@ -12,7 +12,7 @@ use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
 use tauri::{
-    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Position, Size, State,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalRect, PhysicalSize, Position, Size, State,
 };
 use watcher::{watch_files, FileWatcherState};
 
@@ -250,6 +250,67 @@ fn fit_main_window_to_work_area(app: &AppHandle) {
     let _ = window.set_size(Size::Physical(PhysicalSize::new(width, height)));
 }
 
+/// Physical work-area rectangle for a snap-layout zone. Returning `None` for
+/// `maximize` keeps the native maximize path separate from manual snapping.
+fn snap_rect(zone: &str, work: &PhysicalRect<i32, u32>) -> Option<(i32, i32, u32, u32)> {
+    let half_width = work.size.width / 2;
+    let half_height = work.size.height / 2;
+    let x = work.position.x;
+    let y = work.position.y;
+    match zone {
+        // `left`/`right` mirror the two tiles Windows shows on first hover.
+        "left" => Some((x, y, half_width, work.size.height)),
+        "right" => Some((x + half_width as i32, y, work.size.width - half_width, work.size.height)),
+        "top-left" => Some((x, y, half_width, half_height)),
+        "top-right" => Some((x + half_width as i32, y, work.size.width - half_width, half_height)),
+        "bottom-left" => Some((x, y + half_height as i32, half_width, work.size.height - half_height)),
+        "bottom-right" => Some((
+            x + half_width as i32,
+            y + half_height as i32,
+            work.size.width - half_width,
+            work.size.height - half_height,
+        )),
+        _ => None,
+    }
+}
+
+/// The frameless title bar has no native HTMAXBUTTON region, so the flyout
+/// positions the window itself instead of relying on Windows Snap Layouts.
+#[tauri::command]
+fn snap_window(app: AppHandle, zone: String) -> Result<(), String> {
+    let window = app
+        .get_webview_window("main")
+        .ok_or_else(|| "Main window not found".to_string())?;
+    if zone == "maximize" {
+        if window.is_maximized().unwrap_or(false) {
+            window.unmaximize().map_err(|e| e.to_string())?;
+        } else {
+            window.maximize().map_err(|e| e.to_string())?;
+        }
+        return Ok(());
+    }
+    let monitor = app
+        .primary_monitor()
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "No primary monitor available".to_string())?;
+    let work = monitor.work_area();
+    if window.is_maximized().unwrap_or(false) {
+        window.unmaximize().map_err(|e| e.to_string())?;
+    }
+    let (x, y, width, height) =
+        snap_rect(&zone, work).ok_or_else(|| format!("Unknown snap zone: {zone}"))?;
+    if width == 0 || height == 0 {
+        return Err("Monitor work area is too small to snap".to_string());
+    }
+    window
+        .set_position(Position::Physical(PhysicalPosition::new(x, y)))
+        .map_err(|e| e.to_string())?;
+    window
+        .set_size(Size::Physical(PhysicalSize::new(width, height)))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 pub fn run() {
     let initial_launch = parse_env_launch_args();
 
@@ -296,6 +357,7 @@ pub fn run() {
             create_file,
             list_workspace_files,
             watch_open_files,
+            snap_window,
             get_launch_target,
             settings::load_settings,
             settings::save_settings,
@@ -313,7 +375,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{collect_entries, write_file_inner, WorkspaceEntry};
+    use super::{collect_entries, snap_rect, write_file_inner, WorkspaceEntry};
     use std::fs;
     use std::path::Path;
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -374,6 +436,21 @@ mod tests {
         let entries = collect_entries(Path::new(&root), 0);
         assert!(has_file(&entries, "l4.md"), "deep file was missing");
         fs::remove_dir_all(&root).expect("clean up");
+    }
+
+    #[test]
+    fn snap_zones_cover_the_work_area_without_gaps() {
+        use tauri::PhysicalRect;
+        let work = PhysicalRect {
+            position: tauri::PhysicalPosition::new(100, 50),
+            size: tauri::PhysicalSize::new(1600, 900),
+        };
+        assert_eq!(snap_rect("left", &work), Some((100, 50, 800, 900)));
+        assert_eq!(snap_rect("right", &work), Some((900, 50, 800, 900)));
+        assert_eq!(snap_rect("top-left", &work), Some((100, 50, 800, 450)));
+        assert_eq!(snap_rect("bottom-right", &work), Some((900, 500, 800, 450)));
+        assert_eq!(snap_rect("maximize", &work), None);
+        assert_eq!(snap_rect("unknown", &work), None);
     }
 
     #[test]

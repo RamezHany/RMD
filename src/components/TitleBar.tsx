@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import rmdMarkUrl from "../assets/rmd-mark.svg";
-import { detectDesktopPlatform, performWindowAction } from "../lib/bridge";
+import {
+  SnapZone,
+  detectDesktopPlatform,
+  isWindowMaximized,
+  listenForWindowResize,
+  performWindowAction,
+  snapWindow,
+} from "../lib/bridge";
 import { EditorMode, useAppState } from "../state/appStore";
 
 const MODES: { id: EditorMode; label: string }[] = [
@@ -8,6 +15,16 @@ const MODES: { id: EditorMode; label: string }[] = [
   { id: "write", label: "Write" },
   { id: "split", label: "Split" },
   { id: "read", label: "Read" },
+];
+
+const SNAP_ZONES: { zone: SnapZone; label: string }[] = [
+  { zone: "left", label: "Snap left" },
+  { zone: "right", label: "Snap right" },
+  { zone: "top-left", label: "Snap top left" },
+  { zone: "top-right", label: "Snap top right" },
+  { zone: "bottom-left", label: "Snap bottom left" },
+  { zone: "bottom-right", label: "Snap bottom right" },
+  { zone: "maximize", label: "Maximize" },
 ];
 
 export function TitleBar() {
@@ -35,8 +52,24 @@ export function TitleBar() {
   const menuRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const [tabScroll, setTabScroll] = useState({ start: true, end: true });
+  const [maximized, setMaximized] = useState(false);
   const platform = detectDesktopPlatform();
   const useTrafficLights = platform === "macos";
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    const refresh = () => void isWindowMaximized().then((value) => !disposed && setMaximized(value));
+    refresh();
+    void listenForWindowResize(refresh).then((stop) => {
+      if (disposed) stop();
+      else unlisten = stop;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -412,15 +445,31 @@ export function TitleBar() {
             >
               ─
             </button>
-            <button
-              type="button"
-              className="caption-btn"
-              aria-label="Maximize"
-              title="Maximize"
-              onClick={() => performWindowAction("maximize")}
-            >
-              □
-            </button>
+            <div className="caption-maximize-wrap">
+              <button
+                type="button"
+                className="caption-btn"
+                aria-label={maximized ? "Restore down" : "Maximize"}
+                title={maximized ? "Restore down" : "Maximize"}
+                onClick={() => performWindowAction("maximize")}
+              >
+                {maximized ? "❐" : "□"}
+              </button>
+              {platform === "windows" && (
+                <div className="snap-flyout" role="group" aria-label="Snap layouts">
+                  {SNAP_ZONES.map(({ zone, label }) => (
+                    <button
+                      key={zone}
+                      type="button"
+                      className={`snap-tile snap-tile--${zone}`}
+                      aria-label={label}
+                      title={label}
+                      onClick={() => void snapWindow(zone)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
             <button
               type="button"
               className="caption-btn caption-btn--close"
