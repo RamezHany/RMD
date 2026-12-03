@@ -30,7 +30,7 @@ QA-hardening release: all 31 issues from the Grok Build QA report on v0.2.0 are 
 - No false "removed or renamed on disk" banner after RMD's own save, and conflicts stay with their tab (#58)
 - Split preview follows editor scroll (#59); shortcut recordings use physical keys on Arabic layouts (#61)
 - Clicked links open in the system browser only after explicit confirmation; no unexplained HTTPS calls (#62)
-- Write mode keeps code highlighting and task items on one line (#42) and only says "edited" for real unsaved changes (#43)
+- Write mode keeps code highlighting and task items on one line (#42), only says "edited" for real unsaved changes (#43), and preserves soft line breaks on save (#53)
 - Reading progress reaches 100% on short documents (#44); the window fits inside the monitor work area (#46)
 
 ### Guarantees
