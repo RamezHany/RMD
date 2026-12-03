@@ -7,7 +7,7 @@ export function StatusBar() {
   if (screen === "about") {
     return (
       <footer className="statusbar">
-        <span>About · RMD v0.1.0</span>
+        <span>About · RMD v{__RMD_VERSION__}</span>
         <span>Zero network calls · ~10 MB</span>
       </footer>
     );
@@ -19,7 +19,7 @@ export function StatusBar() {
         <span>
           Ln {cursor.line}, Col {cursor.col} · UTF-8 · Markdown · {cursor.lineCount} lines
         </span>
-        <span>RMD v0.1</span>
+        <span>RMD v{__RMD_VERSION__}</span>
       </footer>
     );
   }

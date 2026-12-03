@@ -1,4 +1,3 @@
-import { useState } from "react";
 import rmdMarkUrl from "../assets/rmd-mark.svg";
 import { openExternalUrl } from "../lib/bridge";
 import { SettingsSection, useAppState } from "../state/appStore";
@@ -14,12 +13,6 @@ const NAV_ITEMS: { id: SettingsSection; label: string }[] = [
 
 export function AboutScreen() {
   const { openSettingsAt, setScreen } = useAppState();
-  const [updateStatus, setUpdateStatus] = useState("You're on the latest version.");
-
-  const handleCheckUpdates = () => {
-    // Zero-network policy: no automatic or outbound update checks in v0.1.
-    setUpdateStatus("Offline build — update checks are disabled (zero network calls).");
-  };
 
   return (
     <div className="editor-main">
@@ -54,7 +47,7 @@ export function AboutScreen() {
 
         <div className="about-title-row">
           <h1 className="about-title">RMD</h1>
-          <span className="about-version-pill">v0.1.0 · pre-alpha</span>
+          <span className="about-version-pill">v{__RMD_VERSION__}</span>
         </div>
 
         <p className="about-tagline">Markdown, designed.</p>
@@ -67,7 +60,7 @@ export function AboutScreen() {
         <div className="about-meta-card">
           <div className="about-meta-row">
             <span className="about-meta-key">Version</span>
-            <span className="about-meta-val">0.1.0 (pre-alpha)</span>
+            <span className="about-meta-val">{__RMD_VERSION__}</span>
           </div>
           <div className="about-meta-row">
             <span className="about-meta-key">License</span>
@@ -84,10 +77,9 @@ export function AboutScreen() {
         </div>
 
         <div className="about-update-row">
-          <button type="button" className="about-update-btn" onClick={handleCheckUpdates}>
-            Check for updates
-          </button>
-          <span className="about-update-status">{updateStatus}</span>
+          <span className="about-update-status">
+            {`v${__RMD_VERSION__} · offline build — update checks are disabled (zero network calls)`}
+          </span>
         </div>
 
         <div className="about-links-row">

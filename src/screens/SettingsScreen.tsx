@@ -180,7 +180,7 @@ export function SettingsScreen() {
 
             <div className="settings-divider" />
             <p className="settings-footnote">
-              RMD v0.1 — editor &amp; viewer. The offline assistant arrives in a later release.
+              RMD v{__RMD_VERSION__} — editor &amp; viewer. The offline assistant arrives in a later release.
             </p>
           </div>
         )}
