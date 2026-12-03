@@ -145,8 +145,12 @@ fn create_file(
     read_file(path)
 }
 
+/// A high bound only guards against directory cycles; normal workspaces are
+/// walked to their full depth.
+const MAX_TREE_DEPTH: usize = 32;
+
 fn collect_entries(dir: &Path, depth: usize) -> Vec<WorkspaceEntry> {
-    if depth > 3 {
+    if depth > MAX_TREE_DEPTH {
         return Vec::new();
     }
     let Ok(read_dir) = fs::read_dir(dir) else {
@@ -309,8 +313,9 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::write_file_inner;
+    use super::{collect_entries, write_file_inner, WorkspaceEntry};
     use std::fs;
+    use std::path::Path;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     fn temp_path(name: &str) -> String {
@@ -348,6 +353,27 @@ mod tests {
         fs::set_permissions(&path, permissions).expect("restore permissions");
         assert_eq!(fs::read_to_string(&path).expect("read back"), "one");
         let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn workspace_tree_includes_files_beyond_three_levels() {
+        fn has_file(entries: &[WorkspaceEntry], name: &str) -> bool {
+            entries.iter().any(|entry| {
+                if entry.is_dir {
+                    has_file(&entry.children, name)
+                } else {
+                    entry.name == name
+                }
+            })
+        }
+
+        let root = temp_path("tree-root");
+        let deep = Path::new(&root).join("level1/level2/level3/level4");
+        fs::create_dir_all(&deep).expect("create nested folders");
+        fs::write(deep.join("l4.md"), "# deep").expect("write deep file");
+        let entries = collect_entries(Path::new(&root), 0);
+        assert!(has_file(&entries, "l4.md"), "deep file was missing");
+        fs::remove_dir_all(&root).expect("clean up");
     }
 
     #[test]
