@@ -21,6 +21,17 @@
   `rmd://open-launch-target` so the file opens in the existing window. Storing the target also
   covers the case where the event fires before the webview listener is attached.
 
+## Close behaviour with "Run in background" (#45)
+- The window close request is handled in the renderer (`onCloseRequested` in `src/App.tsx`).
+  With `runInBackground: true` the final action hides the main window; the tray icon keeps
+  `rmd.exe` alive and "Show RMD" / clicking the tray icon restores it. With the setting off
+  the window is destroyed and the process exits.
+- Unsaved changes are prompted first (Save / Don't save / Cancel) — see #55. The close guard is
+  reset after each close so restoring from the tray and closing again works.
+- Windows verification: enable "Run in the background", close the window with ✕, confirm the
+  process remains in Task Manager, restore from the tray, and close again; then disable the
+  setting and confirm ✕ exits the process.
+
 ## PATH registration
 Tauri NSIS/MSI current-user installs place the binary under the user install directory.
 v0.1 relies on the installer Start Menu shortcut plus file associations; agents should verify
