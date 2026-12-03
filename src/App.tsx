@@ -14,6 +14,8 @@ import {
   listenForNativeFileDrops,
   listenForWindowCloseRequest,
   logWebviewError,
+  effectivePreviewTheme,
+  printDocument,
 } from "./lib/bridge";
 import { ErrorScreen } from "./screens/ErrorScreen";
 import { ShortcutAction, eventMatchesShortcut } from "./lib/shortcuts";
@@ -75,6 +77,7 @@ function RmdShell() {
     closeTab,
     activeTab,
     activeTabId,
+    renderedHtml,
     tabs,
     selectTab,
     settingsReady,
@@ -166,6 +169,11 @@ function RmdShell() {
         closeQuickLook();
         return;
       }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        void printDocument(renderedHtml, effectivePreviewTheme());
+        return;
+      }
 
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
@@ -217,6 +225,7 @@ function RmdShell() {
     closeTab,
     activeTab,
     activeTabId,
+    renderedHtml,
     tabs,
     selectTab,
     settings.shortcuts,

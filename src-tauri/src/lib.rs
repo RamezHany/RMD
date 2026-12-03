@@ -251,6 +251,15 @@ fn fit_main_window_to_work_area(app: &AppHandle) {
     let _ = window.set_size(Size::Physical(PhysicalSize::new(width, height)));
 }
 
+/// Opens the native print dialog. On Windows the user can choose Save as PDF.
+#[tauri::command]
+fn print_document(app: AppHandle) -> Result<(), String> {
+    let window = app
+        .get_webview_window("main")
+        .ok_or_else(|| "Main window not found".to_string())?;
+    window.print().map_err(|err| err.to_string())
+}
+
 /// Physical work-area rectangle for a snap-layout zone. Returning `None` for
 /// `maximize` keeps the native maximize path separate from manual snapping.
 fn snap_rect(zone: &str, work: &PhysicalRect<i32, u32>) -> Option<(i32, i32, u32, u32)> {
@@ -360,6 +369,7 @@ pub fn run() {
             list_workspace_files,
             watch_open_files,
             snap_window,
+            print_document,
             get_launch_target,
             settings::load_settings,
             settings::save_settings,
