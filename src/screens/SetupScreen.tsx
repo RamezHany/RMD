@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import rmdMarkUrl from "../assets/rmd-mark.svg";
 import { EditorMode, useAppState } from "../state/appStore";
+import { formatShortcutEvent } from "../lib/shortcuts";
 
 const VIEW_MODES: { id: EditorMode; label: string }[] = [
   { id: "read", label: "Read" },
@@ -18,11 +19,12 @@ export function SetupScreen() {
     if (!capturingShortcut) return;
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
-      const label = e.code === "Space" ? "Space" : e.key.length === 1 ? e.key.toUpperCase() : e.key;
+      if (["Control", "Meta", "Alt", "Shift"].includes(e.key)) return;
+      const label = formatShortcutEvent(e);
       updateSettings({ quickLookShortcut: label });
       setCapturingShortcut(false);
     };
-    window.addEventListener("keydown", onKey, { once: true });
+    window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [capturingShortcut, updateSettings]);
 

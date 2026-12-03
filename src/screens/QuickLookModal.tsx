@@ -49,6 +49,7 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
     openWorkspaceFile,
     setScreen,
     setEditorMode,
+    settings,
   } = useAppState();
 
   const [viewMode, setViewMode] = useState<"read" | "code">("read");
@@ -276,7 +277,7 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
         </div>
 
         <div className="quicklook-hints">
-          <span>Space — Quick Look</span>
+          <span>{settings.shortcuts.quickLook} — Quick Look</span>
           <span>Esc — Close</span>
           <span>↵ — Edit</span>
         </div>
