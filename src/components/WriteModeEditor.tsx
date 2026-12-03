@@ -41,6 +41,7 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
 
   const value = activeTab?.content ?? "";
   const docTitle = activeTab?.name.replace(/\.md$/i, "") ?? "README";
+  const hasUnsavedEdits = !!activeTab && activeTab.content !== activeTab.savedContent;
 
   const refreshMarkState = useCallback((editorInstance: NonNullable<ReturnType<typeof useEditor>>) => {
     setMarkState({
@@ -334,7 +335,9 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
         <div className="write-canvas">
           <div className="write-sheet" style={{ transform: `scale(${zoomScale})` }}>
             <div className="write-sheet-meta">
-              {docTitle} · edited {activeTab?.updatedAgo ?? "just now"} · Write mode
+              {docTitle}
+              {hasUnsavedEdits ? ` · edited ${activeTab?.updatedAgo ?? "just now"}` : ""}
+              {" · Write mode"}
               {activeTab?.readOnly ? " · Read-only — use Save As to edit a copy" : ""}
             </div>
             {editor && (
