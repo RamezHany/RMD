@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "RMD",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "identifier": "com.ramezhany.rmd",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -34,13 +34,14 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "publisher": "Ramez Hany",
-    "copyright": "Copyright (c) Ramez Hany. Licensed under Apache-2.0.",
+    "publisher": "Ramez Hany (Syncode)",
+    "copyright": "Copyright © 2026 Ramez Hany (Syncode). Licensed under Apache-2.0.",
     "category": "DeveloperTool",
-    "shortDescription": "Markdown editor & viewer with taste.",
-    "longDescription": "RMD is a fast, private Markdown editor and viewer. Zero network calls. Opens .md files instantly with Quick Look and GitHub-faithful rendering.",
+    "shortDescription": "Markdown editor & viewer",
+    "longDescription": "RMD is a fast, private Markdown editor and viewer for READMEs and notes. It includes Code, Write, Split, and Read modes, Quick Look, a file tree and outline, and works offline with no network calls.",
     "icon": [
       "icons/32x32.png",
+      "icons/64x64.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
@@ -62,7 +63,9 @@
       "nsis": {
         "installMode": "currentUser",
         "displayLanguageSelector": false,
-        "startMenuFolder": "RMD"
+        "startMenuFolder": "RMD",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico"
       },
       "wix": {
         "language": "en-US"
