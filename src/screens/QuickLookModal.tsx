@@ -3,7 +3,10 @@ import rmdMarkUrl from "../assets/rmd-mark.svg";
 import {
   closeQuickLookWindow,
   getCurrentWindowLabel,
+  getQuickLookDocument,
+  listenForQuickLookOpen,
   promoteQuickLookToEditor,
+  QuickLookDocument,
   readMarkdownFile,
   renderMarkdown,
 } from "../lib/bridge";
@@ -13,6 +16,30 @@ import { MarkdownPreview } from "../components/MarkdownPreview";
 interface QuickLookModalProps {
   standalone?: boolean;
   initialPath?: string | null;
+}
+
+interface StandaloneFile {
+  id: string;
+  name: string;
+  path: string;
+  displayPath: string;
+  content: string;
+  updatedAgo: string;
+}
+
+function toStandaloneFile(document: QuickLookDocument): StandaloneFile {
+  return {
+    id: document.path,
+    name: document.name,
+    path: document.path,
+    displayPath: document.path.replace(/\\/g, "/").replace(/\/[^/]+$/, "") || document.path,
+    content: document.content,
+    updatedAgo: "just now",
+  };
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 export function QuickLookModal({ standalone = false, initialPath = null }: QuickLookModalProps) {
@@ -27,42 +54,72 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
   const [viewMode, setViewMode] = useState<"read" | "code">("read");
   const [html, setHtml] = useState("");
   const [copied, setCopied] = useState(false);
-  const [standaloneFile, setStandaloneFile] = useState<{
-    id: string;
-    name: string;
-    path: string;
-    displayPath: string;
-    content: string;
-    updatedAgo: string;
-  } | null>(null);
+  const [standaloneFile, setStandaloneFile] = useState<StandaloneFile | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const activeFile = standalone ? standaloneFile : quickLookFile;
 
+  // The document is kept in Rust state so a freshly opened window gets its content even when
+  // the ready event fires before this webview has registered a listener.
   useEffect(() => {
-    if (!standalone || !initialPath) return;
+    if (!standalone) return;
     let cancelled = false;
-    void readMarkdownFile(initialPath).then((opened) => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+
+    const apply = (document: QuickLookDocument) => {
       if (cancelled) return;
-      setStandaloneFile({
-        id: opened.path,
-        name: opened.name,
-        path: opened.path,
-        displayPath: opened.path.replace(/\\/g, "/").replace(/\/[^/]+$/, "") || opened.path,
-        content: opened.content,
-        updatedAgo: "just now",
+      setLoadError(null);
+      setStandaloneFile(toStandaloneFile(document));
+    };
+
+    void getQuickLookDocument()
+      .then((document) => {
+        if (document) apply(document);
+      })
+      .catch((error) => {
+        if (!cancelled) setLoadError(errorMessage(error));
       });
-    });
+
+    void listenForQuickLookOpen(apply)
+      .then((stop) => {
+        if (disposed) {
+          stop();
+          return;
+        }
+        unlisten = stop;
+      })
+      .catch((error) => {
+        if (!cancelled) setLoadError(errorMessage(error));
+      });
+
+    if (initialPath) {
+      void readMarkdownFile(initialPath)
+        .then((opened) => {
+          apply({ path: opened.path, name: opened.name, content: opened.content });
+        })
+        .catch((error) => {
+          if (!cancelled) setLoadError(errorMessage(error));
+        });
+    }
+
     return () => {
       cancelled = true;
+      disposed = true;
+      unlisten?.();
     };
   }, [standalone, initialPath]);
 
   useEffect(() => {
     if (!activeFile) return;
     let cancelled = false;
-    renderMarkdown(activeFile.content, activeFile.path).then((res) => {
-      if (!cancelled) setHtml(res.html);
-    });
+    renderMarkdown(activeFile.content, activeFile.path)
+      .then((res) => {
+        if (!cancelled) setHtml(res.html);
+      })
+      .catch((error) => {
+        if (!cancelled) setLoadError(errorMessage(error));
+      });
     return () => {
       cancelled = true;
     };
@@ -95,58 +152,51 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
     closeQuickLook();
   };
 
+  // Keep dismissal available while the document is still loading or failed to load.
   useEffect(() => {
-    if (!activeFile) return;
+    if (!standalone && !quickLookFile) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
         handleClose();
-      } else if (e.key === "Enter") {
+      } else if (e.key === "Enter" && activeFile) {
         e.preventDefault();
         handleOpenInEditor();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeFile, standalone]);
-
-  // Keep standalone path in sync when a second --quick-look targets this window.
-  useEffect(() => {
-    if (!standalone) return;
-    let disposed = false;
-    let unlisten: (() => void) | undefined;
-    void import("../lib/bridge").then(({ listenForQuickLookOpen }) => {
-      void listenForQuickLookOpen((path) => {
-        if (disposed) return;
-        void readMarkdownFile(path).then((opened) => {
-          setStandaloneFile({
-            id: opened.path,
-            name: opened.name,
-            path: opened.path,
-            displayPath: opened.path.replace(/\\/g, "/").replace(/\/[^/]+$/, "") || opened.path,
-            content: opened.content,
-            updatedAgo: "just now",
-          });
-        });
-      }).then((stop) => {
-        if (disposed) {
-          stop();
-          return;
-        }
-        unlisten = stop;
-      });
-    });
-    return () => {
-      disposed = true;
-      unlisten?.();
-    };
-  }, [standalone]);
+  }, [activeFile, standalone, quickLookFile]);
 
   if (!activeFile) {
-    if (standalone) {
-      return <div className="quicklook-modal quicklook-modal--standalone" aria-busy="true" />;
-    }
-    return null;
+    if (!standalone) return null;
+    return (
+      <div className="quicklook-standalone-shell">
+        <div className="quicklook-modal quicklook-modal--standalone">
+          <header className="quicklook-header" data-tauri-drag-region>
+            <div className="quicklook-title-group">
+              <img src={rmdMarkUrl} alt="RMD" className="quicklook-mark" />
+              <div>
+                <div className="quicklook-filename">Quick Look</div>
+                <div className="quicklook-filepath">
+                  {loadError ?? "Loading preview…"}
+                </div>
+              </div>
+            </div>
+            <div className="quicklook-actions">
+              <button
+                type="button"
+                className="quicklook-close-btn"
+                onClick={handleClose}
+                aria-label="Close Quick Look"
+              >
+                ✕
+              </button>
+            </div>
+          </header>
+        </div>
+      </div>
+    );
   }
 
   const lineCount = activeFile.content.split(/\r?\n/).length;
@@ -164,7 +214,10 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
   };
 
   const surface = (
-    <div className={`quicklook-modal ${standalone ? "quicklook-modal--standalone" : ""}`} onClick={(e) => e.stopPropagation()}>
+    <div
+      className={`quicklook-modal ${standalone ? "quicklook-modal--standalone" : ""}`}
+      onClick={(e) => e.stopPropagation()}
+    >
       <header className="quicklook-header" data-tauri-drag-region>
         <div className="quicklook-title-group">
           <img src={rmdMarkUrl} alt="RMD" className="quicklook-mark" />

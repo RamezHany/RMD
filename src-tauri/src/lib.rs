@@ -228,6 +228,7 @@ pub fn run() {
             settings::load_settings,
             settings::save_settings,
             quicklook::show_quick_look,
+            quicklook::quick_look_document,
             quicklook::close_quick_look,
             quicklook::promote_quick_look_to_editor,
             quicklook::probe_explorer_markdown_selection,

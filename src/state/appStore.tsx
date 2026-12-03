@@ -872,7 +872,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     (file?: WorkspaceFileNode) => {
       if (file && !file.isDir) {
         if (!file.path.startsWith("sample://") && !file.path.startsWith("untitled://")) {
-          void showQuickLookWindow(file.path);
+          void showQuickLookWindow(file.path, file.content);
           return;
         }
         setQuickLookFile({
@@ -891,7 +891,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           !activeTab.path.startsWith("sample://") &&
           !activeTab.path.startsWith("untitled://")
         ) {
-          void showQuickLookWindow(activeTab.path);
+          void showQuickLookWindow(activeTab.path, activeTab.content);
           return;
         }
         setQuickLookFile(activeTab);
