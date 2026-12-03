@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import rmdMarkUrl from "../assets/rmd-mark.svg";
-import { performWindowAction } from "../lib/bridge";
+import { detectDesktopPlatform, performWindowAction } from "../lib/bridge";
 import { EditorMode, useAppState } from "../state/appStore";
 
 const MODES: { id: EditorMode; label: string }[] = [
@@ -31,6 +31,8 @@ export function TitleBar() {
 
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const platform = detectDesktopPlatform();
+  const useTrafficLights = platform === "macos";
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -48,29 +50,30 @@ export function TitleBar() {
   const isAbout = screen === "about";
 
   return (
-    <header className="titlebar" data-tauri-drag-region>
+    <header className={`titlebar ${useTrafficLights ? "" : "titlebar--win"}`} data-tauri-drag-region>
       <div className="titlebar-left" ref={menuRef}>
-        <div className="traffic-lights">
-          {/* TODO(issue): Adapt window controls for native Windows/Linux caption buttons */}
-          <button
-            type="button"
-            className="traffic-dot traffic-dot--close"
-            title="Close"
-            onClick={() => performWindowAction("close")}
-          />
-          <button
-            type="button"
-            className="traffic-dot traffic-dot--minimize"
-            title="Minimize"
-            onClick={() => performWindowAction("minimize")}
-          />
-          <button
-            type="button"
-            className="traffic-dot traffic-dot--maximize"
-            title="Maximize"
-            onClick={() => performWindowAction("maximize")}
-          />
-        </div>
+        {useTrafficLights && (
+          <div className="traffic-lights">
+            <button
+              type="button"
+              className="traffic-dot traffic-dot--close"
+              title="Close"
+              onClick={() => performWindowAction("close")}
+            />
+            <button
+              type="button"
+              className="traffic-dot traffic-dot--minimize"
+              title="Minimize"
+              onClick={() => performWindowAction("minimize")}
+            />
+            <button
+              type="button"
+              className="traffic-dot traffic-dot--maximize"
+              title="Maximize"
+              onClick={() => performWindowAction("maximize")}
+            />
+          </div>
+        )}
 
         <button
           type="button"
@@ -323,6 +326,34 @@ export function TitleBar() {
               v0.1 · No AI
             </button>
           </>
+        )}
+        {!useTrafficLights && (
+          <div className="caption-controls">
+            <button
+              type="button"
+              className="caption-btn"
+              title="Minimize"
+              onClick={() => performWindowAction("minimize")}
+            >
+              ─
+            </button>
+            <button
+              type="button"
+              className="caption-btn"
+              title="Maximize"
+              onClick={() => performWindowAction("maximize")}
+            >
+              □
+            </button>
+            <button
+              type="button"
+              className="caption-btn caption-btn--close"
+              title="Close"
+              onClick={() => performWindowAction("close")}
+            >
+              ✕
+            </button>
+          </div>
         )}
       </div>
     </header>

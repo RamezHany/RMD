@@ -26,6 +26,8 @@ import {
   saveAppSettings,
   saveFileDialog,
   saveMarkdownFile,
+  setLaunchAtLogin,
+  setMarkdownFileAssociation,
   showQuickLookWindow,
   watchOpenFiles,
 } from "../lib/bridge";
@@ -373,6 +375,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             ...next.shortcuts,
             quickLook: patch.quickLookShortcut,
           };
+        }
+        if (typeof patch.launchAtLogin === "boolean") {
+          void setLaunchAtLogin(patch.launchAtLogin);
+        }
+        if (typeof patch.setDefaultAppForMd === "boolean") {
+          void setMarkdownFileAssociation(patch.setDefaultAppForMd);
         }
         persistSettings(next, setupCompleted, recentFiles);
         return next;

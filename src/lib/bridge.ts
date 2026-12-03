@@ -656,3 +656,36 @@ export async function performWindowAction(action: "minimize" | "maximize" | "clo
     await win.close();
   }
 }
+
+export async function openExternalUrl(url: string): Promise<void> {
+  if (isTauriRuntime()) {
+    const { openUrl } = await import("@tauri-apps/plugin-opener");
+    await openUrl(url);
+    return;
+  }
+  window.open(url, "_blank", "noopener,noreferrer");
+}
+
+export async function setLaunchAtLogin(enabled: boolean): Promise<void> {
+  if (!isTauriRuntime()) return;
+  const { enable, disable } = await import("@tauri-apps/plugin-autostart");
+  if (enabled) {
+    await enable();
+  } else {
+    await disable();
+  }
+  await invoke("set_launch_at_login", { enabled });
+}
+
+export async function setMarkdownFileAssociation(enabled: boolean): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("set_markdown_file_association", { enabled });
+}
+
+export function detectDesktopPlatform(): "macos" | "windows" | "linux" {
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent.toLowerCase() : "";
+  const platform = typeof navigator !== "undefined" ? navigator.platform.toLowerCase() : "";
+  if (platform.includes("mac") || ua.includes("mac os")) return "macos";
+  if (platform.includes("win") || ua.includes("windows")) return "windows";
+  return "linux";
+}

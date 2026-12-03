@@ -1,5 +1,6 @@
 import { useState } from "react";
 import rmdMarkUrl from "../assets/rmd-mark.svg";
+import { openExternalUrl } from "../lib/bridge";
 import { SettingsSection, useAppState } from "../state/appStore";
 
 const NAV_ITEMS: { id: SettingsSection; label: string }[] = [
@@ -16,8 +17,8 @@ export function AboutScreen() {
   const [updateStatus, setUpdateStatus] = useState("You're on the latest version.");
 
   const handleCheckUpdates = () => {
-    // TODO(issue): Clarify offline release-check policy (zero network calls in app runtime)
-    setUpdateStatus("You're on the latest version.");
+    // Zero-network policy: no automatic or outbound update checks in v0.1.
+    setUpdateStatus("Offline build — update checks are disabled (zero network calls).");
   };
 
   return (
@@ -90,31 +91,29 @@ export function AboutScreen() {
         </div>
 
         <div className="about-links-row">
-          {/* TODO(issue): Open external links safely via OS shell opener when user clicks */}
-          <a
+          <button
+            type="button"
             className="about-ext-link"
-            href="https://github.com/RamezHany/RMD"
-            target="_blank"
-            rel="noopener noreferrer"
+            onClick={() => void openExternalUrl("https://github.com/RamezHany/RMD")}
           >
             GitHub ↗
-          </a>
-          <a
+          </button>
+          <button
+            type="button"
             className="about-ext-link"
-            href="https://github.com/RamezHany/RMD/blob/main/docs/SPEC.md"
-            target="_blank"
-            rel="noopener noreferrer"
+            onClick={() =>
+              void openExternalUrl("https://github.com/RamezHany/RMD/blob/main/docs/SPEC.md")
+            }
           >
             Documentation ↗
-          </a>
-          <a
+          </button>
+          <button
+            type="button"
             className="about-ext-link"
-            href="https://github.com/RamezHany/RMD/issues"
-            target="_blank"
-            rel="noopener noreferrer"
+            onClick={() => void openExternalUrl("https://github.com/RamezHany/RMD/issues")}
           >
             Report an issue ↗
-          </a>
+          </button>
         </div>
 
         <div className="about-footer-divider" />
