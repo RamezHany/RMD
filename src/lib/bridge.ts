@@ -534,6 +534,35 @@ export async function listenForFileWatcherEvents(
   });
 }
 
+export async function getCurrentWindowLabel(): Promise<string> {
+  if (!isTauriRuntime()) return "main";
+  return getCurrentWindow().label;
+}
+
+export async function showQuickLookWindow(path: string): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("show_quick_look", { path });
+}
+
+export async function closeQuickLookWindow(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("close_quick_look");
+}
+
+export async function promoteQuickLookToEditor(path: string): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("promote_quick_look_to_editor", { path });
+}
+
+export async function listenForQuickLookOpen(
+  onOpen: (path: string) => void
+): Promise<() => void> {
+  if (!isTauriRuntime()) return () => undefined;
+  return listen<{ path: string }>("rmd://quicklook-open", (event) => {
+    onOpen(event.payload.path);
+  });
+}
+
 export async function confirmDiscardChanges(fileName: string): Promise<boolean> {
   if (isTauriRuntime()) {
     return ask(`"${fileName}" has unsaved changes. Discard them?`, {

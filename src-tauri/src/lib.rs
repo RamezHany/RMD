@@ -1,10 +1,12 @@
 mod launch;
 pub mod markdown;
+mod quicklook;
 mod settings;
 mod watcher;
 
 use launch::{parse_env_launch_args, parse_launch_args, LaunchState, LaunchTarget};
 use markdown::{render_markdown_to_html_with_base, RenderedMarkdown};
+use quicklook::QuickLookState;
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -177,21 +179,34 @@ fn get_launch_target(state: State<'_, LaunchState>) -> LaunchTarget {
 }
 
 pub fn run() {
-    // TODO(issue): Register Quick Look global shortcut / dedicated window, and handle OS file associations.
+    // TODO(issue): Handle OS file associations / autostart from settings.
     let initial_launch = parse_env_launch_args();
 
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             let cwd_path = PathBuf::from(&cwd);
             let target = parse_launch_args(&argv, &cwd_path);
+            if target.kind == launch::LaunchKind::QuickLook {
+                quicklook::maybe_open_from_launch(app, &target);
+                return;
+            }
             if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
                 let _ = window.set_focus();
             }
             let _ = app.emit("rmd://open-launch-target", target);
         }))
         .plugin(tauri_plugin_dialog::init())
-        .manage(LaunchState::new(initial_launch))
+        .manage(LaunchState::new(initial_launch.clone()))
         .manage(FileWatcherState::default())
+        .manage(QuickLookState::default())
+        .setup(move |app| {
+            let handle = app.handle().clone();
+            quicklook::maybe_open_from_launch(&handle, &initial_launch);
+            // Tray keeps Quick Look reachable while run-in-background is preferred.
+            let _ = quicklook::setup_tray(&handle);
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             render_markdown,
             read_file,
@@ -201,7 +216,11 @@ pub fn run() {
             watch_open_files,
             get_launch_target,
             settings::load_settings,
-            settings::save_settings
+            settings::save_settings,
+            quicklook::show_quick_look,
+            quicklook::close_quick_look,
+            quicklook::promote_quick_look_to_editor,
+            quicklook::probe_explorer_markdown_selection
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
