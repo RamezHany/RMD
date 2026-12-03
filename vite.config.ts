@@ -1,10 +1,17 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const host = process.env.TAURI_DEV_HOST;
+// One UI version source: the Tauri bundle config (Cargo.toml mirrors it for Rust).
+const tauriConfig = JSON.parse(
+  readFileSync(fileURLToPath(new URL("./src-tauri/tauri.conf.json", import.meta.url)), "utf8")
+) as { version: string };
 
 export default defineConfig({
   plugins: [react()],
+  define: { __RMD_VERSION__: JSON.stringify(tauriConfig.version) },
   clearScreen: false,
   server: {
     port: 1420,
