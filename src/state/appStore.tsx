@@ -265,7 +265,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [recentFiles, setRecentFiles] = useState<RecentFileEntry[]>([]);
   const [launchNotice, setLaunchNotice] = useState<string | null>(null);
   const [launchHandled, setLaunchHandled] = useState(false);
-  const [fileConflict, setFileConflict] = useState<FileConflictState | null>(null);
+  const [fileConflicts, setFileConflicts] = useState<Record<string, FileConflictState>>({});
+
+  const setConflictForTab = useCallback((tabId: string, conflict: FileConflictState | null) => {
+    setFileConflicts((prev) => {
+      const next = { ...prev };
+      if (conflict) next[tabId] = conflict;
+      else delete next[tabId];
+      return next;
+    });
+  }, []);
   const [saveError, setSaveError] = useState<{ tabId: string; message: string } | null>(null);
 
   const [tabs, setTabs] = useState<OpenDocumentTab[]>([]);
@@ -286,6 +295,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     () => tabs.find((t) => t.id === activeTabId) ?? null,
     [tabs, activeTabId]
   );
+
+  // Conflicts belong to a tab. Only the active tab's banner is shown, and
+  // switching tabs never shows a warning for a different file.
+  const fileConflict = activeTabId ? fileConflicts[activeTabId] ?? null : null;
 
   useEffect(() => {
     document.documentElement.setAttribute("data-preview-theme", settings.previewTheme);
@@ -500,6 +513,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         const discard = await confirmDiscardChanges(target.name);
         if (!discard) return;
       }
+      setConflictForTab(tabId, null);
       setTabs((prev) => {
         const next = prev.filter((t) => t.id !== tabId);
         if (activeTabId === tabId) {
@@ -513,7 +527,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
     },
-    [activeTabId, tabs]
+    [activeTabId, tabs, setConflictForTab]
   );
 
   const upsertTab = useCallback((tab: OpenDocumentTab) => {
@@ -751,7 +765,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       if (!tab) return;
 
       if (event.kind === "Removed") {
-        setFileConflict({
+        setConflictForTab(tab.id, {
           tabId: tab.id,
           path: tab.path,
           name: tab.name,
@@ -775,9 +789,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
                 : item
             )
           );
-          setFileConflict((prev) => (prev?.tabId === tab.id ? null : prev));
+          setConflictForTab(tab.id, null);
         } catch {
-          setFileConflict({
+          setConflictForTab(tab.id, {
             tabId: tab.id,
             path: tab.path,
             name: tab.name,
@@ -787,14 +801,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      setFileConflict({
+      setConflictForTab(tab.id, {
         tabId: tab.id,
         path: tab.path,
         name: tab.name,
         kind: "Modified",
       });
     },
-    [pathsMatch]
+    [pathsMatch, setConflictForTab]
   );
 
   const resolveFileConflict = useCallback(
@@ -802,17 +816,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       if (!fileConflict) return;
       const tab = tabs.find((item) => item.id === fileConflict.tabId);
       if (!tab) {
-        setFileConflict(null);
+        setConflictForTab(fileConflict.tabId, null);
         return;
       }
 
       if (choice === "keep") {
-        setFileConflict(null);
+        setConflictForTab(tab.id, null);
         return;
       }
 
       if (fileConflict.kind === "Removed") {
-        setFileConflict(null);
+        setConflictForTab(tab.id, null);
         await closeTab(tab.id);
         return;
       }
@@ -834,9 +848,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // Keep local edits if reload fails.
       }
-      setFileConflict(null);
+      setConflictForTab(tab.id, null);
     },
-    [closeTab, fileConflict, tabs]
+    [closeTab, fileConflict, tabs, setConflictForTab]
   );
 
   const watchedPathsKey = tabs
@@ -884,7 +898,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
                 : tab
             )
           );
-          setFileConflict((prev) => (prev?.tabId === activeTab.id ? null : prev));
+          setConflictForTab(activeTab.id, null);
           setSaveError((prev) => (prev?.tabId === activeTab.id ? null : prev));
         } catch (error) {
           // Leave the tab dirty and surface the failure instead of swallowing it.

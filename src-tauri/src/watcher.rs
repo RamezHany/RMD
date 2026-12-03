@@ -28,10 +28,17 @@ struct WatcherShared {
     last_emit: Mutex<HashMap<String, Instant>>,
 }
 
+fn normalize_watch_key(path: &str) -> String {
+    path.replace('\\', "/").trim_end_matches('/').to_lowercase()
+}
+
 impl WatcherShared {
     fn note_self_write(&self, path: &str) {
         if let Ok(mut map) = self.self_writes.lock() {
-            map.insert(path.to_string(), Instant::now() + SELF_WRITE_SUPPRESS);
+            map.insert(
+                normalize_watch_key(path),
+                Instant::now() + SELF_WRITE_SUPPRESS,
+            );
         }
     }
 
@@ -41,7 +48,7 @@ impl WatcherShared {
         };
         let now = Instant::now();
         map.retain(|_, until| *until > now);
-        map.contains_key(path)
+        map.contains_key(&normalize_watch_key(path))
     }
 
     fn allow_emit(&self, key: &str) -> bool {
@@ -88,13 +95,13 @@ fn emit_event(app: &AppHandle, shared: &WatcherShared, kind: WatcherEventKind, p
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_else(|_| display.clone());
 
-    if matches!(kind, WatcherEventKind::Modified)
-        && (shared.should_suppress(&display) || shared.should_suppress(&canonical))
-    {
+    // An atomic save is a delete of the old file plus a create of the new one.
+    // Suppress every event kind for paths RMD just wrote, including Remove.
+    if shared.should_suppress(&display) || shared.should_suppress(&canonical) {
         return;
     }
 
-    let emit_key = format!("{kind:?}:{canonical}");
+    let emit_key = format!("{kind:?}:{}", normalize_watch_key(&canonical));
     if !shared.allow_emit(&emit_key) {
         return;
     }
@@ -183,6 +190,14 @@ mod tests {
         let state = FileWatcherState::default();
         state.note_self_write("/tmp/demo.md");
         assert!(state.shared.should_suppress("/tmp/demo.md"));
+    }
+
+    #[test]
+    fn self_write_suppression_matches_normalized_paths() {
+        let state = FileWatcherState::default();
+        state.note_self_write(r"C:\Users\Ramez\notes\demo.md");
+        assert!(state.shared.should_suppress("C:/Users/Ramez/notes/demo.md"));
+        assert!(!state.shared.should_suppress("C:/Users/Ramez/notes/other.md"));
     }
 
     #[test]

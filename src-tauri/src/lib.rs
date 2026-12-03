@@ -116,6 +116,9 @@ fn write_file(
     content: String,
     state: State<'_, FileWatcherState>,
 ) -> Result<(), String> {
+    // Mark before the write too: notify can deliver the rename/delete event
+    // before the command returns to the frontend.
+    state.note_self_write(&path);
     write_file_inner(&path, &content)?;
     state.note_self_write(&path);
     Ok(())
@@ -134,6 +137,7 @@ fn create_file(
                 .map_err(|err| format!("Could not create directory {}: {err}", parent.display()))?;
         }
     }
+    state.note_self_write(&path);
     write_file_inner(&path, &content)?;
     state.note_self_write(&path);
     read_file(path)
