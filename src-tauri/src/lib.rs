@@ -11,7 +11,9 @@ use quicklook::QuickLookState;
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Position, Size, State,
+};
 use watcher::{watch_files, FileWatcherState};
 
 #[derive(Debug, Serialize)]
@@ -215,6 +217,35 @@ fn get_launch_target(state: State<'_, LaunchState>) -> LaunchTarget {
         .unwrap_or_else(|_| LaunchTarget::none())
 }
 
+/// Keep the initial window inside the monitor's work area, even when Windows
+/// restores a maximized state from a previous session.
+fn fit_main_window_to_work_area(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let Ok(Some(monitor)) = app.primary_monitor() else {
+        return;
+    };
+    let work = monitor.work_area();
+    if work.size.width == 0 || work.size.height == 0 {
+        return;
+    }
+    if window.is_maximized().unwrap_or(false) {
+        let _ = window.unmaximize();
+    }
+
+    let scale = monitor.scale_factor().max(1.0);
+    let width = ((1440.0 * scale).round() as u32).min(work.size.width.saturating_sub(8));
+    let height = ((900.0 * scale).round() as u32).min(work.size.height.saturating_sub(8));
+    if width == 0 || height == 0 {
+        return;
+    }
+    let x = work.position.x + ((work.size.width as i64 - width as i64) / 2) as i32;
+    let y = work.position.y + ((work.size.height as i64 - height as i64) / 2) as i32;
+    let _ = window.set_position(Position::Physical(PhysicalPosition::new(x, y)));
+    let _ = window.set_size(Size::Physical(PhysicalSize::new(width, height)));
+}
+
 pub fn run() {
     let initial_launch = parse_env_launch_args();
 
@@ -249,6 +280,7 @@ pub fn run() {
         .manage(QuickLookState::default())
         .setup(move |app| {
             let handle = app.handle().clone();
+            fit_main_window_to_work_area(&handle);
             quicklook::maybe_open_from_launch(&handle, &initial_launch);
             let _ = quicklook::setup_tray(&handle);
             Ok(())
