@@ -6,8 +6,17 @@ import {
 } from "../data/sampleWorkspace";
 import {
   HeadingItem,
-  openFileFromInput,
+  RecentFileEntry,
+  confirmDiscardChanges,
+  createMarkdownFile,
+  listWorkspaceFiles,
+  loadRecentFiles,
+  openFileDialog,
+  openFolderDialog,
+  readMarkdownFile,
+  rememberRecentFile,
   renderMarkdown,
+  saveFileDialog,
   saveMarkdownFile,
 } from "../lib/bridge";
 
@@ -63,13 +72,18 @@ interface AppStateContextValue {
   activeTabId: string | null;
   activeTab: OpenDocumentTab | null;
   selectTab: (tabId: string) => void;
-  closeTab: (tabId: string) => void;
+  closeTab: (tabId: string) => Promise<void>;
   openWorkspaceFile: (file: WorkspaceFileNode) => void;
   openLocalFilePicker: () => Promise<void>;
-  openDroppedFile: (name: string, content: string) => void;
+  openFolderPicker: () => Promise<void>;
+  openDroppedFile: (name: string, content: string, path?: string) => void;
+  openPathFromDisk: (path: string) => Promise<void>;
   createUntitledFile: () => void;
   updateActiveContent: (content: string) => void;
   saveActiveFile: () => Promise<void>;
+  saveActiveFileAs: () => Promise<void>;
+  recentFiles: RecentFileEntry[];
+  openRecentFile: (entry: RecentFileEntry) => Promise<void>;
   renderedHtml: string;
   headings: HeadingItem[];
   wordCount: number;
@@ -103,6 +117,28 @@ const DEFAULT_SETTINGS: RmdSettings = {
 
 const AppStateContext = createContext<AppStateContextValue | null>(null);
 
+type RustWorkspaceEntry = {
+  name: string;
+  path: string;
+  is_dir: boolean;
+  children: RustWorkspaceEntry[];
+};
+
+function mapWorkspaceEntries(entries: RustWorkspaceEntry[], parentDisplay = ""): WorkspaceFileNode[] {
+  return entries.map((entry) => {
+    const displayPath = parentDisplay || entry.path.replace(/\\/g, "/");
+    return {
+      id: entry.path,
+      name: entry.name,
+      path: entry.path,
+      displayPath,
+      isDir: entry.is_dir,
+      children: entry.is_dir ? mapWorkspaceEntries(entry.children, entry.path.replace(/\\/g, "/")) : undefined,
+      updatedAgo: "just now",
+    };
+  });
+}
+
 function getInitialRouteFromUrl(): {
   screen: AppScreen;
   mode: EditorMode;
@@ -124,6 +160,10 @@ function getInitialRouteFromUrl(): {
   return { screen: "editor", mode: "split", quickLook: false };
 }
 
+function isDirtyTab(tab: OpenDocumentTab): boolean {
+  return tab.content !== tab.savedContent;
+}
+
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const initialRoute = useMemo(() => getInitialRouteFromUrl(), []);
   const flatInitial = useMemo(() => flattenWorkspaceFiles(SAMPLE_WORKSPACE_FILES), []);
@@ -136,6 +176,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<RmdSettings>(DEFAULT_SETTINGS);
   const [files, setFiles] = useState<WorkspaceFileNode[]>(SAMPLE_WORKSPACE_FILES);
   const [expandedDirs, setExpandedDirs] = useState<Record<string, boolean>>({ "docs-dir": true });
+  const [recentFiles, setRecentFiles] = useState<RecentFileEntry[]>(() => loadRecentFiles());
 
   const [tabs, setTabs] = useState<OpenDocumentTab[]>(() => [
     {
@@ -218,7 +259,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const closeTab = useCallback(
-    (tabId: string) => {
+    async (tabId: string) => {
+      const target = tabs.find((tab) => tab.id === tabId);
+      if (target && isDirtyTab(target)) {
+        const discard = await confirmDiscardChanges(target.name);
+        if (!discard) return;
+      }
       setTabs((prev) => {
         const next = prev.filter((t) => t.id !== tabId);
         if (activeTabId === tabId) {
@@ -232,64 +278,132 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
     },
-    [activeTabId]
+    [activeTabId, tabs]
   );
 
-  const openWorkspaceFile = useCallback((file: WorkspaceFileNode) => {
-    if (file.isDir) return;
+  const upsertTab = useCallback((tab: OpenDocumentTab) => {
     setTabs((prev) => {
-      const existing = prev.find((t) => t.id === file.id);
-      if (existing) return prev;
-      return [
-        ...prev,
-        {
+      const existing = prev.find((item) => item.path === tab.path || item.id === tab.id);
+      if (existing) {
+        return prev.map((item) => (item.id === existing.id ? { ...tab, id: existing.id } : item));
+      }
+      return [...prev, tab];
+    });
+    setActiveTabId(tab.id);
+    setScreen("editor");
+  }, []);
+
+  const openWorkspaceFile = useCallback(
+    (file: WorkspaceFileNode) => {
+      if (file.isDir) return;
+      if (file.content != null) {
+        upsertTab({
           id: file.id,
           name: file.name,
           path: file.path,
           displayPath: file.displayPath,
-          content: file.content ?? "",
-          savedContent: file.content ?? "",
+          content: file.content,
+          savedContent: file.content,
           updatedAgo: file.updatedAgo ?? "just now",
-        },
-      ];
-    });
-    setActiveTabId(file.id);
-    setScreen("editor");
-  }, []);
+        });
+        if (!file.path.startsWith("sample://")) {
+          setRecentFiles(rememberRecentFile(file.path, file.name));
+        }
+        return;
+      }
+      void readMarkdownFile(file.path).then((opened) => {
+        upsertTab({
+          id: opened.path,
+          name: opened.name,
+          path: opened.path,
+          displayPath: file.displayPath,
+          content: opened.content,
+          savedContent: opened.content,
+          updatedAgo: "just now",
+        });
+        setRecentFiles(rememberRecentFile(opened.path, opened.name));
+      });
+    },
+    [upsertTab]
+  );
 
-  const openDroppedFile = useCallback((name: string, content: string) => {
-    const id = `local-${Date.now()}-${name}`;
-    const newNode: WorkspaceFileNode = {
-      id,
-      name,
-      path: name,
-      displayPath: "local",
-      content,
-      updatedAgo: "just now",
-    };
-    setFiles((prev) => [newNode, ...prev]);
-    setTabs((prev) => [
-      ...prev,
-      {
+  const openDroppedFile = useCallback(
+    (name: string, content: string, path?: string) => {
+      const resolvedPath = path ?? `untitled://${Date.now()}-${name}`;
+      const id = resolvedPath;
+      upsertTab({
         id,
         name,
-        path: name,
-        displayPath: "local",
+        path: resolvedPath,
+        displayPath: path ? path.replace(/\\/g, "/").replace(/\/[^/]+$/, "") || path : "local",
         content,
         savedContent: content,
         updatedAgo: "just now",
-      },
-    ]);
-    setActiveTabId(id);
-    setScreen("editor");
-  }, []);
+      });
+      if (path && !path.startsWith("untitled://")) {
+        setRecentFiles(rememberRecentFile(path, name));
+      }
+    },
+    [upsertTab]
+  );
+
+  const openPathFromDisk = useCallback(
+    async (path: string) => {
+      const opened = await readMarkdownFile(path);
+      upsertTab({
+        id: opened.path,
+        name: opened.name,
+        path: opened.path,
+        displayPath: opened.path.replace(/\\/g, "/").replace(/\/[^/]+$/, "") || opened.path,
+        content: opened.content,
+        savedContent: opened.content,
+        updatedAgo: "just now",
+      });
+      setRecentFiles(rememberRecentFile(opened.path, opened.name));
+    },
+    [upsertTab]
+  );
 
   const openLocalFilePicker = useCallback(async () => {
-    const opened = await openFileFromInput();
-    if (opened) {
-      openDroppedFile(opened.name, opened.content);
-    }
-  }, [openDroppedFile]);
+    const opened = await openFileDialog();
+    if (!opened) return;
+    upsertTab({
+      id: opened.path,
+      name: opened.name,
+      path: opened.path,
+      displayPath: opened.path.replace(/\\/g, "/").replace(/\/[^/]+$/, "") || opened.path,
+      content: opened.content,
+      savedContent: opened.content,
+      updatedAgo: "just now",
+    });
+    setRecentFiles(rememberRecentFile(opened.path, opened.name));
+  }, [upsertTab]);
+
+  const openFolderPicker = useCallback(async () => {
+    const folder = await openFolderDialog();
+    if (!folder) return;
+    const entries = (await listWorkspaceFiles(folder)) as RustWorkspaceEntry[];
+    const mapped = mapWorkspaceEntries(entries, folder.replace(/\\/g, "/"));
+    setFiles(mapped);
+    setExpandedDirs({});
+    updateSettings({ workspaceFolder: folder });
+    setScreen("editor");
+  }, [updateSettings]);
+
+  const openRecentFile = useCallback(
+    async (entry: RecentFileEntry) => {
+      try {
+        await openPathFromDisk(entry.path);
+      } catch {
+        setRecentFiles((prev) => {
+          const next = prev.filter((item) => item.path !== entry.path);
+          window.localStorage.setItem("rmd.recentFiles", JSON.stringify(next));
+          return next;
+        });
+      }
+    },
+    [openPathFromDisk]
+  );
 
   const createUntitledFile = useCallback(() => {
     const content = `# Untitled\n\nStart writing Markdown here.\n`;
@@ -306,8 +420,36 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [activeTabId]
   );
 
+  const saveActiveFileAs = useCallback(async () => {
+    if (!activeTab) return;
+    const chosen = await saveFileDialog(activeTab.name);
+    if (!chosen) return;
+    const created = await createMarkdownFile(chosen, activeTab.content);
+    setTabs((prev) =>
+      prev.map((tab) =>
+        tab.id === activeTab.id
+          ? {
+              ...tab,
+              id: created.path,
+              name: created.name,
+              path: created.path,
+              displayPath: created.path.replace(/\\/g, "/").replace(/\/[^/]+$/, "") || created.path,
+              savedContent: activeTab.content,
+              updatedAgo: "just now",
+            }
+          : tab
+      )
+    );
+    setActiveTabId(created.path);
+    setRecentFiles(rememberRecentFile(created.path, created.name));
+  }, [activeTab]);
+
   const saveActiveFile = useCallback(async () => {
     if (!activeTab) return;
+    if (activeTab.path.startsWith("sample://") || activeTab.path.startsWith("untitled://")) {
+      await saveActiveFileAs();
+      return;
+    }
     await saveMarkdownFile(activeTab.path, activeTab.content);
     setTabs((prev) =>
       prev.map((tab) =>
@@ -316,7 +458,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           : tab
       )
     );
-  }, [activeTab]);
+    setRecentFiles(rememberRecentFile(activeTab.path, activeTab.name));
+  }, [activeTab, saveActiveFileAs]);
 
   const openQuickLook = useCallback(
     (file?: WorkspaceFileNode) => {
@@ -371,10 +514,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     closeTab,
     openWorkspaceFile,
     openLocalFilePicker,
+    openFolderPicker,
     openDroppedFile,
+    openPathFromDisk,
     createUntitledFile,
     updateActiveContent,
     saveActiveFile,
+    saveActiveFileAs,
+    recentFiles,
+    openRecentFile,
     renderedHtml,
     headings,
     wordCount,

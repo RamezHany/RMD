@@ -21,8 +21,10 @@ export function TitleBar() {
     selectTab,
     closeTab,
     openLocalFilePicker,
+    openFolderPicker,
     createUntitledFile,
     saveActiveFile,
+    saveActiveFileAs,
     openQuickLook,
     openSettingsAt,
   } = useAppState();
@@ -87,11 +89,22 @@ export function TitleBar() {
               className="app-menu-item"
               onClick={() => {
                 setMenuOpen(false);
-                openLocalFilePicker();
+                void openLocalFilePicker();
               }}
             >
               <span>Open File…</span>
               <span className="app-menu-shortcut">Ctrl+O</span>
+            </button>
+            <button
+              type="button"
+              className="app-menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                void openFolderPicker();
+              }}
+            >
+              <span>Open Folder…</span>
+              <span className="app-menu-shortcut">Ctrl+Shift+O</span>
             </button>
             <button
               type="button"
@@ -109,11 +122,22 @@ export function TitleBar() {
               className="app-menu-item"
               onClick={() => {
                 setMenuOpen(false);
-                saveActiveFile();
+                void saveActiveFile();
               }}
             >
               <span>Save</span>
               <span className="app-menu-shortcut">Ctrl+S</span>
+            </button>
+            <button
+              type="button"
+              className="app-menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                void saveActiveFileAs();
+              }}
+            >
+              <span>Save As…</span>
+              <span className="app-menu-shortcut">Ctrl+Shift+S</span>
             </button>
             <div className="app-menu-divider" />
             <button
@@ -193,7 +217,7 @@ export function TitleBar() {
                     aria-label={`Close ${tab.name}`}
                     onClick={(e) => {
                       e.stopPropagation();
-                      closeTab(tab.id);
+                      void closeTab(tab.id);
                     }}
                   >
                     ×
