@@ -1,4 +1,13 @@
 import { EditorMode, SettingsSection, useAppState } from "../state/appStore";
+import {
+  DEFAULT_SHORTCUTS,
+  SHORTCUT_ACTIONS,
+  SHORTCUT_LABELS,
+  ShortcutAction,
+  findShortcutConflicts,
+  formatShortcutEvent,
+} from "../lib/shortcuts";
+import { useEffect, useState } from "react";
 
 const NAV_ITEMS: { id: SettingsSection; label: string }[] = [
   { id: "general", label: "General" },
@@ -24,6 +33,35 @@ export function SettingsScreen() {
     updateSettings,
     setScreen,
   } = useAppState();
+  const [capturingAction, setCapturingAction] = useState<ShortcutAction | null>(null);
+  const [shortcutConflict, setShortcutConflict] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!capturingAction) return;
+    const onKey = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (["Control", "Meta", "Alt", "Shift"].includes(e.key)) return;
+      const chord = formatShortcutEvent(e);
+      const conflicts = findShortcutConflicts(settings.shortcuts, capturingAction, chord);
+      if (conflicts.length > 0) {
+        setShortcutConflict(
+          `"${chord}" is already used by ${SHORTCUT_LABELS[conflicts[0]]}. Choose another key.`
+        );
+        return;
+      }
+      setShortcutConflict(null);
+      updateSettings({
+        shortcuts: {
+          ...settings.shortcuts,
+          [capturingAction]: chord,
+        },
+      });
+      setCapturingAction(null);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [capturingAction, settings.shortcuts, updateSettings]);
 
   return (
     <div className="editor-main">
@@ -259,29 +297,48 @@ export function SettingsScreen() {
           <div>
             <h1 className="settings-heading">Shortcuts</h1>
             <p className="settings-subheading">
-              Keyboard navigation across RMD editor and Quick Look windows.
+              Click a binding to rebind it. Conflicts are blocked before they save.
             </p>
             <div className="shortcuts-table">
-              <div className="shortcuts-row">
-                <span>Quick Look</span>
-                <span className="rh-keycap">{settings.quickLookShortcut}</span>
-              </div>
-              <div className="shortcuts-row">
-                <span>Switch to Split preview</span>
-                <span className="rh-keycap" style={{ minWidth: 130 }}>Ctrl+Shift+V</span>
-              </div>
-              <div className="shortcuts-row">
-                <span>Open file</span>
-                <span className="rh-keycap">Ctrl+O</span>
-              </div>
-              <div className="shortcuts-row">
-                <span>Save file</span>
-                <span className="rh-keycap">Ctrl+S</span>
-              </div>
-              <div className="shortcuts-row">
-                <span>Open Settings</span>
-                <span className="rh-keycap">Ctrl+,</span>
-              </div>
+              {SHORTCUT_ACTIONS.map((action) => (
+                <div className="shortcuts-row" key={action}>
+                  <span>{SHORTCUT_LABELS[action]}</span>
+                  <button
+                    type="button"
+                    className="rh-keycap"
+                    style={{ minWidth: 130, cursor: "pointer" }}
+                    onClick={() => {
+                      setShortcutConflict(null);
+                      setCapturingAction(action);
+                    }}
+                  >
+                    {capturingAction === action
+                      ? "Press key…"
+                      : settings.shortcuts[action]}
+                  </button>
+                </div>
+              ))}
+            </div>
+            {shortcutConflict && (
+              <p className="settings-footnote" style={{ color: "#ffa567", marginTop: 12 }}>
+                {shortcutConflict}
+              </p>
+            )}
+            <div style={{ marginTop: 18 }}>
+              <button
+                type="button"
+                className="rh-btn rh-btn--ghost"
+                onClick={() => {
+                  setShortcutConflict(null);
+                  setCapturingAction(null);
+                  updateSettings({
+                    shortcuts: { ...DEFAULT_SHORTCUTS },
+                    quickLookShortcut: DEFAULT_SHORTCUTS.quickLook,
+                  });
+                }}
+              >
+                Reset to defaults
+              </button>
             </div>
           </div>
         )}

@@ -4,6 +4,7 @@ import { EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lin
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { highlightSelectionMatches, openSearchPanel, searchKeymap } from "@codemirror/search";
 import { tags } from "@lezer/highlight";
 import { CursorPosition } from "../state/appStore";
 
@@ -129,7 +130,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
         syntaxHighlighting(rmdHighlightStyle),
         themeCompartment.current.of(buildRmdTheme(fontSize)),
         wrapCompartment.current.of(wordWrap ? EditorView.lineWrapping : []),
-        keymap.of([...defaultKeymap, ...historyKeymap]),
+        keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap]),
+        highlightSelectionMatches(),
         EditorView.updateListener.of((update) => {
           if (update.docChanged && !isInternalSync.current) {
             onChangeRef.current(update.state.doc.toString());
@@ -192,6 +194,17 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
       ],
     });
   }, [fontSize, wordWrap, showLineNumbers]);
+
+  useEffect(() => {
+    const onFind = () => {
+      const view = viewRef.current;
+      if (!view) return;
+      openSearchPanel(view);
+      view.focus();
+    };
+    window.addEventListener("rmd://find-in-file", onFind);
+    return () => window.removeEventListener("rmd://find-in-file", onFind);
+  }, []);
 
   return <div ref={hostRef} className="codemirror-host" />;
 });

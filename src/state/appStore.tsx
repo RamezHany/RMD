@@ -28,6 +28,7 @@ import {
   saveMarkdownFile,
   watchOpenFiles,
 } from "../lib/bridge";
+import { DEFAULT_SHORTCUTS, ShortcutMap, mergeShortcuts } from "../lib/shortcuts";
 
 export type AppScreen = "editor" | "welcome" | "setup" | "settings" | "about";
 export type EditorMode = "code" | "write" | "split" | "read";
@@ -57,6 +58,7 @@ export interface RmdSettings {
   wordWrap: boolean;
   lineNumbers: boolean;
   autosave: boolean;
+  shortcuts: ShortcutMap;
 }
 
 export interface CursorPosition {
@@ -137,6 +139,7 @@ const DEFAULT_SETTINGS: RmdSettings = {
   wordWrap: DEFAULT_PERSISTED_SETTINGS.wordWrap,
   lineNumbers: DEFAULT_PERSISTED_SETTINGS.lineNumbers,
   autosave: DEFAULT_PERSISTED_SETTINGS.autosave,
+  shortcuts: DEFAULT_SHORTCUTS,
 };
 
 function toRmdSettings(persisted: PersistedAppSettings): RmdSettings {
@@ -154,6 +157,13 @@ function toRmdSettings(persisted: PersistedAppSettings): RmdSettings {
     wordWrap: persisted.wordWrap,
     lineNumbers: persisted.lineNumbers,
     autosave: persisted.autosave,
+    shortcuts: mergeShortcuts({
+      ...persisted.shortcuts,
+      quickLook:
+        persisted.shortcuts?.quickLook ||
+        persisted.quickLookShortcut ||
+        DEFAULT_SHORTCUTS.quickLook,
+    }),
   };
 }
 
@@ -164,6 +174,7 @@ function buildPersistedSettings(
 ): PersistedAppSettings {
   return {
     ...settings,
+    shortcuts: settings.shortcuts,
     setupCompleted,
     recentFiles,
   };
@@ -350,6 +361,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     (patch: Partial<RmdSettings>) => {
       setSettings((prev) => {
         const next = { ...prev, ...patch };
+        if (patch.shortcuts) {
+          next.shortcuts = mergeShortcuts(patch.shortcuts);
+          if (patch.shortcuts.quickLook) {
+            next.quickLookShortcut = patch.shortcuts.quickLook;
+          }
+        }
+        if (patch.quickLookShortcut && !patch.shortcuts) {
+          next.shortcuts = {
+            ...next.shortcuts,
+            quickLook: patch.quickLookShortcut,
+          };
+        }
         persistSettings(next, setupCompleted, recentFiles);
         return next;
       });

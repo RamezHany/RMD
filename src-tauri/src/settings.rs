@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
@@ -28,6 +29,8 @@ pub struct AppSettings {
     pub word_wrap: bool,
     pub line_numbers: bool,
     pub autosave: bool,
+    #[serde(default)]
+    pub shortcuts: HashMap<String, String>,
     pub setup_completed: bool,
     pub recent_files: Vec<RecentFileEntry>,
 }
@@ -48,6 +51,7 @@ impl Default for AppSettings {
             word_wrap: true,
             line_numbers: true,
             autosave: true,
+            shortcuts: HashMap::new(),
             setup_completed: false,
             recent_files: Vec::new(),
         }
