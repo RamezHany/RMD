@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { EditorContent, useEditor } from "@tiptap/react";
+import { BubbleMenu } from "@tiptap/react/menus";
 import { HeadingItem } from "../lib/bridge";
+import { createWriteEditorExtensions, getEditorMarkdown } from "../lib/writeEditor/extensions";
 import { useAppState } from "../state/appStore";
 import { Sidebar } from "./Sidebar";
 
@@ -7,210 +10,150 @@ interface WriteModeEditorProps {
   onSelectHeading: (heading: HeadingItem) => void;
 }
 
-const BLOCK_OPTIONS = ["Heading 1", "Heading 2", "Heading 3", "Body text", "Quote"];
+const BLOCK_OPTIONS = ["Heading 1", "Heading 2", "Heading 3", "Body text", "Quote"] as const;
 const ZOOM_OPTIONS = ["90%", "100%", "110%", "125%"];
 
-/**
- * Lightweight DOM-to-Markdown serializer for basic Write mode inline edits.
- * TODO(issue): Replace with full ProseMirror/TipTap bidirectional Markdown AST editor.
- */
-function serializeDomToMarkdown(root: HTMLElement): string {
-  const serializeInline = (node: Node): string => {
-    if (node.nodeType === Node.TEXT_NODE) {
-      return node.textContent ?? "";
-    }
-    if (node.nodeType !== Node.ELEMENT_NODE) return "";
-    const el = node as HTMLElement;
-    const tag = el.tagName.toLowerCase();
-    const inner = Array.from(el.childNodes).map(serializeInline).join("");
-    if (tag === "strong" || tag === "b") return `**${inner}**`;
-    if (tag === "em" || tag === "i") return `*${inner}*`;
-    if (tag === "u") return `<u>${inner}</u>`;
-    if (tag === "del" || tag === "s") return `~~${inner}~~`;
-    if (tag === "code") return `\`${inner}\``;
-    if (tag === "a") return `[${inner}](${el.getAttribute("href") ?? ""})`;
-    if (tag === "img") return `![${el.getAttribute("alt") ?? ""}](${el.getAttribute("src") ?? ""})`;
-    if (tag === "br") return "\n";
-    return inner;
-  };
-
-  const blocks: string[] = [];
-  for (const child of Array.from(root.children)) {
-    const el = child as HTMLElement;
-    const tag = el.tagName.toLowerCase();
-    if (tag === "h1") {
-      blocks.push(`# ${serializeInline(el).trim()}`);
-    } else if (tag === "h2") {
-      blocks.push(`## ${serializeInline(el).trim()}`);
-    } else if (tag === "h3") {
-      blocks.push(`### ${serializeInline(el).trim()}`);
-    } else if (tag === "p") {
-      blocks.push(serializeInline(el).trim());
-    } else if (tag === "blockquote") {
-      blocks.push(`> ${el.textContent?.trim() ?? ""}`);
-    } else if (tag === "pre") {
-      const codeEl = el.querySelector("code");
-      const langClass = codeEl?.className.match(/language-(\w+)/)?.[1] ?? "";
-      blocks.push(`\`\`\`${langClass}\n${(codeEl?.textContent ?? el.textContent ?? "").trimEnd()}\n\`\`\``);
-    } else if (tag === "ul") {
-      const items = Array.from(el.querySelectorAll(":scope > li")).map((li) => {
-        if (li.classList.contains("task-list-item")) {
-          const checked = !!li.querySelector(".task-check");
-          const label = Array.from(li.childNodes)
-            .filter((n) => !(n instanceof HTMLElement && (n.classList.contains("task-check") || n.classList.contains("task-box"))))
-            .map(serializeInline)
-            .join("")
-            .trim();
-          return `- [${checked ? "x" : " "}] ${label}`;
-        }
-        return `- ${serializeInline(li).trim()}`;
-      });
-      blocks.push(items.join("\n"));
-    } else if (tag === "ol") {
-      const items = Array.from(el.querySelectorAll(":scope > li")).map(
-        (li, idx) => `${idx + 1}. ${serializeInline(li).trim()}`
-      );
-      blocks.push(items.join("\n"));
-    } else if (tag === "table") {
-      const headerCells = Array.from(el.querySelectorAll("thead th")).map((th) => th.textContent?.trim() ?? "");
-      const bodyRows = Array.from(el.querySelectorAll("tbody tr")).map((tr) =>
-        Array.from(tr.querySelectorAll("td")).map((td) => td.textContent?.trim() ?? "")
-      );
-      if (headerCells.length > 0) {
-        const sep = headerCells.map(() => "---");
-        const lines = [
-          `| ${headerCells.join(" | ")} |`,
-          `|${sep.join("|")}|`,
-          ...bodyRows.map((r) => `| ${r.join(" | ")} |`),
-        ];
-        blocks.push(lines.join("\n"));
-      }
-    } else if (tag === "hr") {
-      blocks.push("---");
-    } else {
-      const text = serializeInline(el).trim();
-      if (text) blocks.push(text);
-    }
-  }
-  return blocks.join("\n\n") + "\n";
-}
+type MarkName = "bold" | "italic" | "underline" | "strike" | "code" | "link";
 
 export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
-  const { activeTab, updateActiveContent, setCursor, renderedHtml } = useAppState();
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const sheetContentRef = useRef<HTMLDivElement>(null);
-  const isEditingSheetRef = useRef(false);
+  const { activeTab, updateActiveContent, setCursor } = useAppState();
+  const applyingExternalRef = useRef(false);
+  const lastEmittedRef = useRef<string>(activeTab?.content ?? "");
 
   const [activeBlock, setActiveBlock] = useState("Heading 1");
   const [blockMenuOpen, setBlockMenuOpen] = useState(false);
   const [zoom, setZoom] = useState("100%");
   const [zoomMenuOpen, setZoomMenuOpen] = useState(false);
-  const [rawSourceMode, setRawSourceMode] = useState(false);
+  const [markState, setMarkState] = useState({
+    bold: false,
+    italic: false,
+    underline: false,
+    strike: false,
+    code: false,
+    link: false,
+    h1: false,
+    h2: false,
+    h3: false,
+    bullet: false,
+    ordered: false,
+    quote: false,
+  });
 
   const value = activeTab?.content ?? "";
   const docTitle = activeTab?.name.replace(/\.md$/i, "") ?? "README";
 
-  // Inject meta subtitle right below the first H1 to match Figma 21:455
-  const metaHtml = `<div class="write-sheet-meta">${docTitle} · edited ${activeTab?.updatedAgo ?? "just now"} · Write mode</div>`;
-  const formattedSheetHtml = (() => {
-    const h1End = renderedHtml.indexOf("</h1>");
-    if (h1End !== -1) {
-      return renderedHtml.slice(0, h1End + 5) + metaHtml + renderedHtml.slice(h1End + 5);
-    }
-    return metaHtml + renderedHtml;
-  })();
+  const refreshMarkState = useCallback((editorInstance: NonNullable<ReturnType<typeof useEditor>>) => {
+    setMarkState({
+      bold: editorInstance.isActive("bold"),
+      italic: editorInstance.isActive("italic"),
+      underline: editorInstance.isActive("underline"),
+      strike: editorInstance.isActive("strike"),
+      code: editorInstance.isActive("code"),
+      link: editorInstance.isActive("link"),
+      h1: editorInstance.isActive("heading", { level: 1 }),
+      h2: editorInstance.isActive("heading", { level: 2 }),
+      h3: editorInstance.isActive("heading", { level: 3 }),
+      bullet: editorInstance.isActive("bulletList"),
+      ordered: editorInstance.isActive("orderedList"),
+      quote: editorInstance.isActive("blockquote"),
+    });
+    if (editorInstance.isActive("heading", { level: 1 })) setActiveBlock("Heading 1");
+    else if (editorInstance.isActive("heading", { level: 2 })) setActiveBlock("Heading 2");
+    else if (editorInstance.isActive("heading", { level: 3 })) setActiveBlock("Heading 3");
+    else if (editorInstance.isActive("blockquote")) setActiveBlock("Quote");
+    else setActiveBlock("Body text");
+  }, []);
+
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: createWriteEditorExtensions(),
+    content: value,
+    editorProps: {
+      attributes: {
+        class: "markdown-paper write-tiptap-surface",
+        spellcheck: "false",
+      },
+    },
+    onUpdate: ({ editor: ed }) => {
+      if (applyingExternalRef.current) return;
+      const markdown = getEditorMarkdown(ed as { storage: { markdown?: { getMarkdown?: () => string } } });
+      lastEmittedRef.current = markdown;
+      updateActiveContent(markdown);
+      const { from } = ed.state.selection;
+      const text = ed.state.doc.textBetween(0, from, "\n", "\n");
+      const lines = text.split("\n");
+      setCursor({
+        line: lines.length,
+        col: (lines[lines.length - 1]?.length ?? 0) + 1,
+        lineCount: ed.state.doc.textBetween(0, ed.state.doc.content.size, "\n", "\n").split("\n").length,
+      });
+    },
+    onSelectionUpdate: ({ editor: ed }) => {
+      refreshMarkState(ed);
+    },
+    onTransaction: ({ editor: ed }) => {
+      refreshMarkState(ed);
+    },
+  });
 
   useEffect(() => {
-    const el = sheetContentRef.current;
-    if (!el || rawSourceMode || isEditingSheetRef.current) return;
-    if (el.innerHTML !== formattedSheetHtml) {
-      el.innerHTML = formattedSheetHtml;
-    }
-  }, [formattedSheetHtml, rawSourceMode, activeTab?.id]);
-
-  const syncFromSheet = () => {
-    const el = sheetContentRef.current;
-    if (!el) return;
-    isEditingSheetRef.current = true;
-    const cloned = el.cloneNode(true) as HTMLElement;
-    cloned.querySelectorAll(".write-sheet-meta").forEach((m) => m.remove());
-    updateActiveContent(serializeDomToMarkdown(cloned));
-    requestAnimationFrame(() => {
-      isEditingSheetRef.current = false;
-    });
-  };
-
-  const applyWrap = (prefix: string, suffix = prefix, placeholder = "text", execCmd?: string) => {
-    if (!rawSourceMode && sheetContentRef.current && execCmd) {
-      sheetContentRef.current.focus();
-      document.execCommand(execCmd, false);
-      syncFromSheet();
+    if (!editor) return;
+    if (value === lastEmittedRef.current) return;
+    const current = getEditorMarkdown(editor as { storage: { markdown?: { getMarkdown?: () => string } } });
+    if (current === value) {
+      lastEmittedRef.current = value;
       return;
     }
-    const el = textareaRef.current;
-    if (!el) return;
-    const start = el.selectionStart;
-    const end = el.selectionEnd;
-    const selected = value.slice(start, end) || placeholder;
-    const next = value.slice(0, start) + prefix + selected + suffix + value.slice(end);
-    updateActiveContent(next);
+    applyingExternalRef.current = true;
+    editor.commands.setContent(value);
+    lastEmittedRef.current = value;
     requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(start + prefix.length, start + prefix.length + selected.length);
+      applyingExternalRef.current = false;
     });
-  };
+  }, [editor, value, activeTab?.id]);
 
-  const applyLinePrefix = (prefix: string, blockTag?: string) => {
-    if (!rawSourceMode && sheetContentRef.current && blockTag) {
-      sheetContentRef.current.focus();
-      document.execCommand("formatBlock", false, blockTag);
-      syncFromSheet();
+  const toggleMark = (mark: MarkName) => {
+    if (!editor) return;
+    if (mark === "link") {
+      const prev = editor.getAttributes("link").href as string | undefined;
+      const href = window.prompt("Link URL", prev ?? "https://");
+      if (href === null) return;
+      if (href.trim() === "") {
+        editor.chain().focus().extendMarkRange("link").unsetLink().run();
+      } else {
+        editor.chain().focus().extendMarkRange("link").setLink({ href: href.trim() }).run();
+      }
       return;
     }
-    if (!rawSourceMode) {
-      updateActiveContent(`${value.trimEnd()}\n\n${prefix}New item\n`);
-      return;
-    }
-    const el = textareaRef.current;
-    if (!el) return;
-    const start = el.selectionStart;
-    const lineStart = value.lastIndexOf("\n", start - 1) + 1;
-    const next = value.slice(0, lineStart) + prefix + value.slice(lineStart);
-    updateActiveContent(next);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(start + prefix.length, start + prefix.length);
-    });
+    editor.chain().focus().toggleMark(mark).run();
   };
 
-  const insertSnippet = (snippet: string) => {
-    if (!rawSourceMode) {
-      updateActiveContent(`${value.trimEnd()}\n${snippet}`);
+  const setHeading = (level: 1 | 2 | 3 | 0) => {
+    if (!editor) return;
+    if (level === 0) {
+      editor.chain().focus().setParagraph().run();
+      setActiveBlock("Body text");
       return;
     }
-    const el = textareaRef.current;
-    if (!el) return;
-    const start = el.selectionStart;
-    const end = el.selectionEnd;
-    const next = value.slice(0, start) + snippet + value.slice(end);
-    updateActiveContent(next);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(start + snippet.length, start + snippet.length);
-    });
+    editor.chain().focus().toggleHeading({ level }).run();
+    setActiveBlock(`Heading ${level}`);
   };
 
-  const updateCursorFromTextarea = () => {
-    const el = textareaRef.current;
-    if (!el) return;
-    const pos = el.selectionStart;
-    const upToPos = value.slice(0, pos);
-    const lines = upToPos.split("\n");
-    setCursor({
-      line: lines.length,
-      col: lines[lines.length - 1].length + 1,
-      lineCount: value.split("\n").length,
-    });
+  const insertImage = () => {
+    if (!editor) return;
+    const src = window.prompt("Image path or URL", "./assets/badge.svg");
+    if (!src) return;
+    editor.chain().focus().setImage({ src, alt: "image" }).run();
+  };
+
+  const insertTable = () => {
+    if (!editor) return;
+    editor.chain().focus().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run();
+  };
+
+  const insertCodeBlock = () => {
+    if (!editor) return;
+    editor.chain().focus().toggleCodeBlock().run();
   };
 
   const zoomScale = parseInt(zoom, 10) / 100;
@@ -238,11 +181,11 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
                     onClick={() => {
                       setActiveBlock(opt);
                       setBlockMenuOpen(false);
-                      if (opt === "Heading 1") applyLinePrefix("# ", "H1");
-                      if (opt === "Heading 2") applyLinePrefix("## ", "H2");
-                      if (opt === "Heading 3") applyLinePrefix("### ", "H3");
-                      if (opt === "Body text") applyLinePrefix("", "P");
-                      if (opt === "Quote") applyLinePrefix("> ", "BLOCKQUOTE");
+                      if (opt === "Heading 1") setHeading(1);
+                      if (opt === "Heading 2") setHeading(2);
+                      if (opt === "Heading 3") setHeading(3);
+                      if (opt === "Body text") setHeading(0);
+                      if (opt === "Quote") editor?.chain().focus().toggleBlockquote().run();
                     }}
                   >
                     <span>{opt}</span>
@@ -254,33 +197,33 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
 
           <button
             type="button"
-            className="write-tool-btn write-tool-btn--active"
+            className={`write-tool-btn ${markState.bold ? "write-tool-btn--active" : ""}`}
             title="Bold"
-            onClick={() => applyWrap("**", "**", "bold", "bold")}
+            onClick={() => toggleMark("bold")}
           >
             <strong>B</strong>
           </button>
           <button
             type="button"
-            className="write-tool-btn"
+            className={`write-tool-btn ${markState.italic ? "write-tool-btn--active" : ""}`}
             title="Italic"
-            onClick={() => applyWrap("*", "*", "italic", "italic")}
+            onClick={() => toggleMark("italic")}
           >
             <em>I</em>
           </button>
           <button
             type="button"
-            className="write-tool-btn"
+            className={`write-tool-btn ${markState.underline ? "write-tool-btn--active" : ""}`}
             title="Underline"
-            onClick={() => applyWrap("<u>", "</u>", "text", "underline")}
+            onClick={() => toggleMark("underline")}
           >
             <span style={{ textDecoration: "underline" }}>U</span>
           </button>
           <button
             type="button"
-            className="write-tool-btn"
+            className={`write-tool-btn ${markState.strike ? "write-tool-btn--active" : ""}`}
             title="Strikethrough"
-            onClick={() => applyWrap("~~", "~~", "text", "strikeThrough")}
+            onClick={() => toggleMark("strike")}
           >
             <span style={{ textDecoration: "line-through" }}>S</span>
           </button>
@@ -289,31 +232,22 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
 
           <button
             type="button"
-            className={`write-tool-btn ${activeBlock === "Heading 1" ? "write-tool-btn--active" : ""}`}
-            onClick={() => {
-              setActiveBlock("Heading 1");
-              applyLinePrefix("# ", "H1");
-            }}
+            className={`write-tool-btn ${markState.h1 ? "write-tool-btn--active" : ""}`}
+            onClick={() => setHeading(1)}
           >
             H1
           </button>
           <button
             type="button"
-            className={`write-tool-btn ${activeBlock === "Heading 2" ? "write-tool-btn--active" : ""}`}
-            onClick={() => {
-              setActiveBlock("Heading 2");
-              applyLinePrefix("## ", "H2");
-            }}
+            className={`write-tool-btn ${markState.h2 ? "write-tool-btn--active" : ""}`}
+            onClick={() => setHeading(2)}
           >
             H2
           </button>
           <button
             type="button"
-            className={`write-tool-btn ${activeBlock === "Heading 3" ? "write-tool-btn--active" : ""}`}
-            onClick={() => {
-              setActiveBlock("Heading 3");
-              applyLinePrefix("### ", "H3");
-            }}
+            className={`write-tool-btn ${markState.h3 ? "write-tool-btn--active" : ""}`}
+            onClick={() => setHeading(3)}
           >
             H3
           </button>
@@ -322,69 +256,50 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
 
           <button
             type="button"
-            className="write-tool-btn"
-            onClick={() => applyLinePrefix("- ")}
+            className={`write-tool-btn ${markState.bullet ? "write-tool-btn--active" : ""}`}
+            onClick={() => editor?.chain().focus().toggleBulletList().run()}
           >
             • List
           </button>
           <button
             type="button"
-            className="write-tool-btn"
-            onClick={() => applyLinePrefix("1. ")}
+            className={`write-tool-btn ${markState.ordered ? "write-tool-btn--active" : ""}`}
+            onClick={() => editor?.chain().focus().toggleOrderedList().run()}
           >
             1. List
           </button>
           <button
             type="button"
-            className="write-tool-btn"
-            onClick={() => applyLinePrefix("> ", "BLOCKQUOTE")}
+            className={`write-tool-btn ${markState.quote ? "write-tool-btn--active" : ""}`}
+            onClick={() => editor?.chain().focus().toggleBlockquote().run()}
           >
             ❝ Quote
           </button>
 
           <span className="write-toolbar-sep" />
 
-          <button
-            type="button"
-            className="write-tool-btn"
-            onClick={() => applyWrap("[", "](https://example.com)", "link text")}
-          >
+          <button type="button" className={`write-tool-btn ${markState.link ? "write-tool-btn--active" : ""}`} onClick={() => toggleMark("link")}>
             Link
           </button>
-          <button
-            type="button"
-            className="write-tool-btn"
-            onClick={() => insertSnippet("\n![alt text](/badges/build-passing.svg)\n")}
-          >
+          <button type="button" className="write-tool-btn" onClick={insertImage}>
             Image
           </button>
-          <button
-            type="button"
-            className="write-tool-btn"
-            onClick={() =>
-              insertSnippet("\n| Column 1 | Column 2 |\n|---|---|\n| Value | Value |\n")
-            }
-          >
+          <button type="button" className="write-tool-btn" onClick={insertTable}>
             Table
           </button>
           <button
             type="button"
-            className="write-tool-btn"
-            onClick={() => applyWrap("`", "`", "code")}
+            className={`write-tool-btn ${markState.code ? "write-tool-btn--active" : ""}`}
+            onClick={() => toggleMark("code")}
           >
             Code
+          </button>
+          <button type="button" className="write-tool-btn" onClick={insertCodeBlock} title="Code block">
+            {"</>"}
           </button>
         </div>
 
         <div className="write-toolbar-group">
-          <button
-            type="button"
-            className={`write-tool-btn ${rawSourceMode ? "write-tool-btn--active" : ""}`}
-            onClick={() => setRawSourceMode((p) => !p)}
-            title="Toggle raw Markdown source inside sheet"
-          >
-            {rawSourceMode ? "Rich" : "Source"}
-          </button>
           <div style={{ position: "relative" }}>
             <button
               type="button"
@@ -417,41 +332,75 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
       <div className="editor-main">
         <Sidebar onSelectHeading={onSelectHeading} />
         <div className="write-canvas">
-          <div
-            className="write-sheet"
-            style={{ transform: `scale(${zoomScale})` }}
-          >
-            {rawSourceMode ? (
-              <>
-                <h1 style={{ margin: 0, fontSize: 30, fontWeight: 700, color: "var(--paper-text)" }}>
-                  {docTitle}
-                </h1>
-                <div className="write-sheet-meta">
-                  {docTitle} · edited {activeTab?.updatedAgo ?? "just now"} · Write mode
-                </div>
-                <textarea
-                  ref={textareaRef}
-                  className="write-editor-area"
-                  value={value}
-                  onChange={(e) => {
-                    updateActiveContent(e.target.value);
-                    updateCursorFromTextarea();
-                  }}
-                  onClick={updateCursorFromTextarea}
-                  onKeyUp={updateCursorFromTextarea}
-                  spellCheck={false}
-                />
-              </>
-            ) : (
-              <div
-                ref={sheetContentRef}
-                className="markdown-paper"
-                style={{ background: "transparent", padding: 0, outline: "none" }}
-                contentEditable
-                suppressContentEditableWarning
-                onInput={syncFromSheet}
-              />
+          <div className="write-sheet" style={{ transform: `scale(${zoomScale})` }}>
+            <div className="write-sheet-meta">
+              {docTitle} · edited {activeTab?.updatedAgo ?? "just now"} · Write mode
+            </div>
+            {editor && (
+              <BubbleMenu
+                editor={editor}
+                className="write-bubble-menu"
+                options={{ placement: "top" }}
+              >
+                <button
+                  type="button"
+                  className={`write-tool-btn ${markState.bold ? "write-tool-btn--active" : ""}`}
+                  onClick={() => toggleMark("bold")}
+                >
+                  <strong>B</strong>
+                </button>
+                <button
+                  type="button"
+                  className={`write-tool-btn ${markState.italic ? "write-tool-btn--active" : ""}`}
+                  onClick={() => toggleMark("italic")}
+                >
+                  <em>I</em>
+                </button>
+                <button
+                  type="button"
+                  className={`write-tool-btn ${markState.underline ? "write-tool-btn--active" : ""}`}
+                  onClick={() => toggleMark("underline")}
+                >
+                  <span style={{ textDecoration: "underline" }}>U</span>
+                </button>
+                <button
+                  type="button"
+                  className={`write-tool-btn ${markState.strike ? "write-tool-btn--active" : ""}`}
+                  onClick={() => toggleMark("strike")}
+                >
+                  <span style={{ textDecoration: "line-through" }}>S</span>
+                </button>
+                <button
+                  type="button"
+                  className={`write-tool-btn ${markState.h1 ? "write-tool-btn--active" : ""}`}
+                  onClick={() => setHeading(1)}
+                >
+                  H1
+                </button>
+                <button
+                  type="button"
+                  className={`write-tool-btn ${markState.h2 ? "write-tool-btn--active" : ""}`}
+                  onClick={() => setHeading(2)}
+                >
+                  H2
+                </button>
+                <button
+                  type="button"
+                  className={`write-tool-btn ${markState.h3 ? "write-tool-btn--active" : ""}`}
+                  onClick={() => setHeading(3)}
+                >
+                  H3
+                </button>
+                <button
+                  type="button"
+                  className={`write-tool-btn ${markState.link ? "write-tool-btn--active" : ""}`}
+                  onClick={() => toggleMark("link")}
+                >
+                  Link
+                </button>
+              </BubbleMenu>
             )}
+            <EditorContent editor={editor} />
           </div>
         </div>
       </div>
