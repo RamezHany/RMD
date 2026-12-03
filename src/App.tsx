@@ -218,7 +218,13 @@ function RmdShell() {
         if (choice === "Save" && !(await saveAllDirtyTabs())) return;
       }
       closingRef.current = true;
-      await finishWindowClose(settings.runInBackground);
+      try {
+        // With "Run in background" on this hides the window; the tray keeps the app alive.
+        await finishWindowClose(settings.runInBackground);
+      } finally {
+        // Reset so a later close after restoring from the tray is still handled.
+        closingRef.current = false;
+      }
     }).then((stop) => {
       if (disposed) {
         stop();
