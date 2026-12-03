@@ -120,7 +120,7 @@ pub fn render_markdown_to_html(source: &str) -> RenderedMarkdown {
         .add_generic_attributes(["id", "class"])
         .add_tag_attributes("input", ["type", "checked", "disabled"])
         .add_tag_attributes("code", ["class"])
-        .add_tag_attributes("a", ["href", "title", "target", "rel"])
+        .add_tag_attributes("a", ["href", "title", "target"])
         .add_tag_attributes("img", ["src", "alt", "title", "width", "height"]);
 
     let html_out = cleaner.clean(&raw_html).to_string();
@@ -132,5 +132,55 @@ pub fn render_markdown_to_html(source: &str) -> RenderedMarkdown {
         headings,
         word_count,
         line_count,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::render_markdown_to_html;
+
+    #[test]
+    fn extracts_heading_slugs_with_duplicate_suffixes() {
+        let rendered = render_markdown_to_html(
+            "# Hello World\n\n## Hello World\n\n### Hello World\n",
+        );
+        assert_eq!(rendered.headings.len(), 3);
+        assert_eq!(rendered.headings[0].level, 1);
+        assert_eq!(rendered.headings[0].text, "Hello World");
+        assert_eq!(rendered.headings[0].line, 1);
+        assert_eq!(rendered.headings[0].id, "hello-world");
+        assert_eq!(rendered.headings[1].level, 2);
+        assert_eq!(rendered.headings[1].line, 3);
+        assert_eq!(rendered.headings[1].id, "hello-world-1");
+        assert_eq!(rendered.headings[2].level, 3);
+        assert_eq!(rendered.headings[2].id, "hello-world-2");
+    }
+
+    #[test]
+    fn renders_gfm_tables() {
+        let rendered =
+            render_markdown_to_html("| Name | Value |\n| --- | --- |\n| rmd | 1 |\n");
+        assert!(rendered.html.contains("<table>"));
+        assert!(rendered.html.contains("<th>Name</th>"));
+        assert!(rendered.html.contains("<td>rmd</td>"));
+    }
+
+    #[test]
+    fn renders_task_list_checkboxes() {
+        let rendered = render_markdown_to_html("- [x] done\n- [ ] todo\n");
+        assert!(rendered.html.contains("type=\"checkbox\""));
+        assert!(rendered.html.contains("checked"));
+        assert!(rendered.html.contains("disabled"));
+    }
+
+    #[test]
+    fn strips_scripts_and_javascript_urls() {
+        let rendered = render_markdown_to_html(
+            "<script>alert('xss')</script>\n\n[click](javascript:alert('xss'))\n\n<img src=x onerror=alert(1)>\n",
+        );
+        assert!(!rendered.html.contains("<script"));
+        assert!(!rendered.html.contains("javascript:"));
+        assert!(!rendered.html.contains("onerror"));
+        assert!(!rendered.html.contains("alert("));
     }
 }
