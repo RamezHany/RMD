@@ -846,6 +846,25 @@ export async function registerRecentDocument(path: string): Promise<void> {
   }
 }
 
+/** Local-only diagnostics: never sends anything over the network. */
+export async function logWebviewError(message: string, source?: string): Promise<void> {
+  if (!isTauriRuntime()) return;
+  try {
+    await invoke("log_webview_error", { message, source: source ?? null });
+  } catch {
+    // Logging must never mask the original error.
+  }
+}
+
+export async function getDiagnostics(): Promise<string> {
+  if (!isTauriRuntime()) return "Diagnostics are only available in the desktop app.";
+  try {
+    return await invoke<string>("get_diagnostics");
+  } catch (error) {
+    return `Could not read diagnostics: ${error instanceof Error ? error.message : String(error)}`;
+  }
+}
+
 export function detectDesktopPlatform(): "macos" | "windows" | "linux" {
   const ua = typeof navigator !== "undefined" ? navigator.userAgent.toLowerCase() : "";
   const platform = typeof navigator !== "undefined" ? navigator.platform.toLowerCase() : "";

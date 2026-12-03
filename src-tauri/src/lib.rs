@@ -1,3 +1,4 @@
+mod error_log;
 mod launch;
 pub mod markdown;
 mod os_integration;
@@ -345,6 +346,7 @@ pub fn run() {
         .manage(QuickLookState::default())
         .setup(move |app| {
             let handle = app.handle().clone();
+            error_log::init_error_log(&handle);
             fit_main_window_to_work_area(&handle);
             quicklook::maybe_open_from_launch(&handle, &initial_launch);
             let _ = quicklook::setup_tray(&handle);
@@ -368,7 +370,9 @@ pub fn run() {
             quicklook::probe_explorer_markdown_selection,
             os_integration::set_launch_at_login,
             os_integration::set_markdown_file_association,
-            os_integration::register_recent_document
+            os_integration::register_recent_document,
+            error_log::log_webview_error,
+            error_log::get_diagnostics
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
