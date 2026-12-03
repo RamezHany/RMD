@@ -63,7 +63,6 @@ export function WelcomeScreen() {
       onDrop={handleDrop}
     >
       <img src={rmdMonogramUrl} alt="RMD" className="welcome-monogram" />
-      <h1 className="welcome-title">rmd</h1>
       <p className="welcome-subtitle">Markdown, designed.</p>
 
       {launchNotice && (

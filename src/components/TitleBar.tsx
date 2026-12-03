@@ -83,7 +83,6 @@ export function TitleBar() {
           title="RMD Menu"
         >
           {showBrandMark && <img src={rmdMarkUrl} alt="RMD" className="brand-mark-sm" />}
-          <span className={isAbout ? "brand-word brand-word--mono" : "brand-word"}>rmd</span>
         </button>
 
         {menuOpen && (
