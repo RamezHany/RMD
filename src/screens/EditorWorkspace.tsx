@@ -128,6 +128,7 @@ export function EditorWorkspace() {
               showLineNumbers={settings.lineNumbers}
               onChange={updateActiveContent}
               onCursorChange={setCursor}
+              onScroll={(ratio) => previewRef.current?.setScrollRatio(ratio)}
             />
           </div>
           <div
