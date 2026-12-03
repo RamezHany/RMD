@@ -33,6 +33,8 @@ export function TitleBar() {
 
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const [tabScroll, setTabScroll] = useState({ start: true, end: true });
   const platform = detectDesktopPlatform();
   const useTrafficLights = platform === "macos";
 
@@ -50,6 +52,35 @@ export function TitleBar() {
   const showTabs = screen === "editor" || screen === "settings";
   const showModeSwitcher = screen === "editor";
   const isAbout = screen === "about";
+
+  useEffect(() => {
+    const el = tabsRef.current;
+    if (!el) return;
+    const update = () =>
+      setTabScroll({
+        start: el.scrollLeft <= 1,
+        end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 1,
+      });
+    update();
+    el.addEventListener("scroll", update);
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      observer.disconnect();
+    };
+  }, [tabs.length, screen]);
+
+  useEffect(() => {
+    const el = tabsRef.current;
+    if (!el) return;
+    const active = el.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (!active) return;
+    const strip = el.getBoundingClientRect();
+    const tab = active.getBoundingClientRect();
+    if (tab.left < strip.left) el.scrollLeft -= strip.left - tab.left + 8;
+    else if (tab.right > strip.right) el.scrollLeft += tab.right - strip.right + 8;
+  }, [activeTabId, tabs.length, screen]);
 
   return (
     <header className={`titlebar ${useTrafficLights ? "" : "titlebar--win"}`} data-tauri-drag-region>
@@ -201,42 +232,64 @@ export function TitleBar() {
         )}
 
         {showTabs && (
-          <div className="titlebar-tabs" role="tablist">
-            {(screen === "settings" ? tabs.slice(0, 1) : tabs).map((tab) => {
-              const isActive = tab.id === activeTabId;
-              const isDirty = tab.content !== tab.savedContent;
-              return (
-                <div
-                  key={tab.id}
-                  role="tab"
-                  aria-selected={isActive}
-                  className={`tab-item ${isActive ? "tab-item--active" : ""}`}
-                  onClick={() => selectTab(tab.id)}
-                >
-                  {isDirty && <span className="tab-dirty-dot" title="Unsaved changes" />}
-                  <span>{tab.name}</span>
-                  <button
-                    type="button"
-                    className="tab-close"
-                    aria-label={`Close ${tab.name}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void closeTab(tab.id);
-                    }}
-                  >
-                    ×
-                  </button>
-                </div>
-              );
-            })}
-            {screen === "editor" && (
+          <div className="tab-strip-wrap">
+            {!tabScroll.start && (
               <button
                 type="button"
-                className="tab-add-btn"
-                title="New file"
-                onClick={createUntitledFile}
+                className="tab-scroll-btn"
+                aria-label="Scroll tabs left"
+                onClick={() => tabsRef.current?.scrollBy({ left: -220, behavior: "smooth" })}
               >
-                +
+                ‹
+              </button>
+            )}
+            <div className="titlebar-tabs" role="tablist" ref={tabsRef}>
+              {(screen === "settings" ? tabs.slice(0, 1) : tabs).map((tab) => {
+                const isActive = tab.id === activeTabId;
+                const isDirty = tab.content !== tab.savedContent;
+                return (
+                  <div
+                    key={tab.id}
+                    role="tab"
+                    aria-selected={isActive}
+                    className={`tab-item ${isActive ? "tab-item--active" : ""}`}
+                    onClick={() => selectTab(tab.id)}
+                  >
+                    {isDirty && <span className="tab-dirty-dot" title="Unsaved changes" />}
+                    <span>{tab.name}</span>
+                    <button
+                      type="button"
+                      className="tab-close"
+                      aria-label={`Close ${tab.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void closeTab(tab.id);
+                      }}
+                    >
+                      ×
+                    </button>
+                  </div>
+                );
+              })}
+              {screen === "editor" && (
+                <button
+                  type="button"
+                  className="tab-add-btn"
+                  title="New file"
+                  onClick={createUntitledFile}
+                >
+                  +
+                </button>
+              )}
+            </div>
+            {!tabScroll.end && (
+              <button
+                type="button"
+                className="tab-scroll-btn"
+                aria-label="Scroll tabs right"
+                onClick={() => tabsRef.current?.scrollBy({ left: 220, behavior: "smooth" })}
+              >
+                ›
               </button>
             )}
           </div>
