@@ -10,7 +10,7 @@ const VIEW_MODES: { id: EditorMode; label: string }[] = [
 ];
 
 export function SetupScreen() {
-  const { settings, updateSettings, setScreen, setEditorMode } = useAppState();
+  const { settings, updateSettings, completeSetup } = useAppState();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [capturingShortcut, setCapturingShortcut] = useState(false);
 
@@ -27,9 +27,7 @@ export function SetupScreen() {
   }, [capturingShortcut, updateSettings]);
 
   const finishSetup = () => {
-    // TODO(issue): Persist first-run setup completion and user preferences to app config file.
-    setEditorMode(settings.defaultView);
-    setScreen("editor");
+    completeSetup();
   };
 
   return (

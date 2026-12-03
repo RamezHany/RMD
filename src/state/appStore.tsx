@@ -5,20 +5,23 @@ import {
   flattenWorkspaceFiles,
 } from "../data/sampleWorkspace";
 import {
+  DEFAULT_PERSISTED_SETTINGS,
   HeadingItem,
   LaunchTarget,
+  PersistedAppSettings,
   RecentFileEntry,
   confirmDiscardChanges,
   createMarkdownFile,
   getLaunchTarget,
   listWorkspaceFiles,
   listenForLaunchTargets,
-  loadRecentFiles,
+  loadAppSettings,
   openFileDialog,
   openFolderDialog,
   readMarkdownFile,
   rememberRecentFile,
   renderMarkdown,
+  saveAppSettings,
   saveFileDialog,
   saveMarkdownFile,
 } from "../lib/bridge";
@@ -68,6 +71,9 @@ interface AppStateContextValue {
   setSettingsSection: (section: SettingsSection) => void;
   settings: RmdSettings;
   updateSettings: (patch: Partial<RmdSettings>) => void;
+  setupCompleted: boolean;
+  completeSetup: () => void;
+  settingsReady: boolean;
   files: WorkspaceFileNode[];
   expandedDirs: Record<string, boolean>;
   toggleDir: (dirId: string) => void;
@@ -106,20 +112,57 @@ interface AppStateContextValue {
 }
 
 const DEFAULT_SETTINGS: RmdSettings = {
-  userName: "Ramez Hany",
-  workspaceFolder: "C:\\Users\\Ramez\\projects",
-  defaultView: "read",
-  quickLookShortcut: "Space",
-  setDefaultAppForMd: true,
-  runInBackground: true,
-  launchAtLogin: false,
-  previewTheme: "light",
-  editorFontSize: 13,
-  tabSize: 2,
-  wordWrap: true,
-  lineNumbers: true,
-  autosave: true,
+  userName: DEFAULT_PERSISTED_SETTINGS.userName,
+  workspaceFolder: DEFAULT_PERSISTED_SETTINGS.workspaceFolder,
+  defaultView: DEFAULT_PERSISTED_SETTINGS.defaultView,
+  quickLookShortcut: DEFAULT_PERSISTED_SETTINGS.quickLookShortcut,
+  setDefaultAppForMd: DEFAULT_PERSISTED_SETTINGS.setDefaultAppForMd,
+  runInBackground: DEFAULT_PERSISTED_SETTINGS.runInBackground,
+  launchAtLogin: DEFAULT_PERSISTED_SETTINGS.launchAtLogin,
+  previewTheme: DEFAULT_PERSISTED_SETTINGS.previewTheme,
+  editorFontSize: DEFAULT_PERSISTED_SETTINGS.editorFontSize,
+  tabSize: DEFAULT_PERSISTED_SETTINGS.tabSize,
+  wordWrap: DEFAULT_PERSISTED_SETTINGS.wordWrap,
+  lineNumbers: DEFAULT_PERSISTED_SETTINGS.lineNumbers,
+  autosave: DEFAULT_PERSISTED_SETTINGS.autosave,
 };
+
+function toRmdSettings(persisted: PersistedAppSettings): RmdSettings {
+  return {
+    userName: persisted.userName,
+    workspaceFolder: persisted.workspaceFolder,
+    defaultView: persisted.defaultView,
+    quickLookShortcut: persisted.quickLookShortcut,
+    setDefaultAppForMd: persisted.setDefaultAppForMd,
+    runInBackground: persisted.runInBackground,
+    launchAtLogin: persisted.launchAtLogin,
+    previewTheme: persisted.previewTheme,
+    editorFontSize: persisted.editorFontSize,
+    tabSize: persisted.tabSize,
+    wordWrap: persisted.wordWrap,
+    lineNumbers: persisted.lineNumbers,
+    autosave: persisted.autosave,
+  };
+}
+
+function buildPersistedSettings(
+  settings: RmdSettings,
+  setupCompleted: boolean,
+  recentFiles: RecentFileEntry[]
+): PersistedAppSettings {
+  return {
+    ...settings,
+    setupCompleted,
+    recentFiles,
+  };
+}
+
+function urlForcesScreen(): boolean {
+  if (typeof window === "undefined") return false;
+  const params = new URLSearchParams(window.location.search);
+  const s = params.get("screen")?.toLowerCase();
+  return Boolean(s);
+}
 
 const AppStateContext = createContext<AppStateContextValue | null>(null);
 
@@ -180,9 +223,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [editorMode, setEditorMode] = useState<EditorMode>(initialRoute.mode);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
   const [settings, setSettings] = useState<RmdSettings>(DEFAULT_SETTINGS);
+  const [setupCompleted, setSetupCompleted] = useState(false);
+  const [settingsReady, setSettingsReady] = useState(false);
   const [files, setFiles] = useState<WorkspaceFileNode[]>(SAMPLE_WORKSPACE_FILES);
   const [expandedDirs, setExpandedDirs] = useState<Record<string, boolean>>({ "docs-dir": true });
-  const [recentFiles, setRecentFiles] = useState<RecentFileEntry[]>(() => loadRecentFiles());
+  const [recentFiles, setRecentFiles] = useState<RecentFileEntry[]>([]);
   const [launchNotice, setLaunchNotice] = useState<string | null>(null);
   const [launchHandled, setLaunchHandled] = useState(false);
 
@@ -236,6 +281,41 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.setAttribute("data-preview-theme", settings.previewTheme);
   }, [settings.previewTheme]);
 
+  const persistSettings = useCallback(
+    (nextSettings: RmdSettings, nextSetupCompleted: boolean, nextRecent: RecentFileEntry[]) => {
+      void saveAppSettings(buildPersistedSettings(nextSettings, nextSetupCompleted, nextRecent));
+    },
+    []
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const [persisted, launch] = await Promise.all([loadAppSettings(), getLaunchTarget()]);
+      if (cancelled) return;
+
+      const restored = toRmdSettings(persisted);
+      setSettings(restored);
+      setSetupCompleted(persisted.setupCompleted);
+      setRecentFiles(persisted.recentFiles);
+      setEditorMode(persisted.defaultView);
+
+      const hasCliTarget = launch.kind !== "none";
+      if (!urlForcesScreen()) {
+        if (!persisted.setupCompleted && !hasCliTarget) {
+          setScreen("setup");
+        } else if (initialRoute.screen === "setup" && persisted.setupCompleted) {
+          setScreen("editor");
+        }
+      }
+
+      setSettingsReady(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialRoute.screen]);
+
   useEffect(() => {
     let cancelled = false;
     const content = activeTab?.content ?? "";
@@ -253,9 +333,44 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     };
   }, [activeTab?.content]);
 
-  const updateSettings = useCallback((patch: Partial<RmdSettings>) => {
-    setSettings((prev) => ({ ...prev, ...patch }));
-  }, []);
+  const updateSettings = useCallback(
+    (patch: Partial<RmdSettings>) => {
+      setSettings((prev) => {
+        const next = { ...prev, ...patch };
+        persistSettings(next, setupCompleted, recentFiles);
+        return next;
+      });
+    },
+    [persistSettings, recentFiles, setupCompleted]
+  );
+
+  const completeSetup = useCallback(() => {
+    setSetupCompleted(true);
+    setEditorMode(settings.defaultView);
+    setScreen("editor");
+    persistSettings(settings, true, recentFiles);
+  }, [persistSettings, recentFiles, settings]);
+
+  const trackRecent = useCallback(
+    (path: string, name?: string) => {
+      if (path.startsWith("sample://") || path.startsWith("untitled://")) {
+        return recentFiles;
+      }
+      const entry: RecentFileEntry = {
+        path,
+        name: name ?? (path.replace(/\\/g, "/").split("/").pop() || path),
+        displayPath: path.replace(/\\/g, "/").replace(/\/[^/]+$/, "") || path,
+        openedAt: Date.now(),
+      };
+      const next = [entry, ...recentFiles.filter((item) => item.path !== path)].slice(0, 8);
+      setRecentFiles(next);
+      persistSettings(settings, setupCompleted, next);
+      // Keep browser-fallback recent list in sync for non-Tauri previews.
+      rememberRecentFile(path, name);
+      return next;
+    },
+    [persistSettings, recentFiles, settings, setupCompleted]
+  );
 
   const toggleDir = useCallback((dirId: string) => {
     setExpandedDirs((prev) => ({ ...prev, [dirId]: !prev[dirId] }));
@@ -315,7 +430,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           updatedAgo: file.updatedAgo ?? "just now",
         });
         if (!file.path.startsWith("sample://")) {
-          setRecentFiles(rememberRecentFile(file.path, file.name));
+          trackRecent(file.path, file.name);
         }
         return;
       }
@@ -329,10 +444,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           savedContent: opened.content,
           updatedAgo: "just now",
         });
-        setRecentFiles(rememberRecentFile(opened.path, opened.name));
+        trackRecent(opened.path, opened.name);
       });
     },
-    [upsertTab]
+    [trackRecent, upsertTab]
   );
 
   const openDroppedFile = useCallback(
@@ -349,10 +464,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         updatedAgo: "just now",
       });
       if (path && !path.startsWith("untitled://")) {
-        setRecentFiles(rememberRecentFile(path, name));
+        trackRecent(path, name);
       }
     },
-    [upsertTab]
+    [trackRecent, upsertTab]
   );
 
   const openPathFromDisk = useCallback(
@@ -367,9 +482,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         savedContent: opened.content,
         updatedAgo: "just now",
       });
-      setRecentFiles(rememberRecentFile(opened.path, opened.name));
+      trackRecent(opened.path, opened.name);
     },
-    [upsertTab]
+    [trackRecent, upsertTab]
   );
 
   const openLocalFilePicker = useCallback(async () => {
@@ -384,8 +499,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       savedContent: opened.content,
       updatedAgo: "just now",
     });
-    setRecentFiles(rememberRecentFile(opened.path, opened.name));
-  }, [upsertTab]);
+    trackRecent(opened.path, opened.name);
+  }, [trackRecent, upsertTab]);
 
   const loadFolderTree = useCallback(
     async (folder: string) => {
@@ -441,7 +556,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         });
         setActiveTabId(tab.id);
         setScreen("editor");
-        setRecentFiles(rememberRecentFile(opened.path, opened.name));
+        trackRecent(opened.path, opened.name);
         if (target.quick_look || target.kind === "quick_look") {
           setQuickLookFile(tab);
         }
@@ -450,11 +565,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         setScreen("welcome");
       }
     },
-    [loadFolderTree, settings.defaultView]
+    [loadFolderTree, settings.defaultView, trackRecent]
   );
 
   useEffect(() => {
-    if (launchHandled) return;
+    if (!settingsReady || launchHandled) return;
     let cancelled = false;
     void getLaunchTarget().then(async (target) => {
       if (cancelled) return;
@@ -466,7 +581,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [applyLaunchTarget, launchHandled]);
+  }, [applyLaunchTarget, launchHandled, settingsReady]);
 
   useEffect(() => {
     let disposed = false;
@@ -493,12 +608,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       } catch {
         setRecentFiles((prev) => {
           const next = prev.filter((item) => item.path !== entry.path);
-          window.localStorage.setItem("rmd.recentFiles", JSON.stringify(next));
+          persistSettings(settings, setupCompleted, next);
           return next;
         });
       }
     },
-    [openPathFromDisk]
+    [openPathFromDisk, persistSettings, settings, setupCompleted]
   );
 
   const createUntitledFile = useCallback(() => {
@@ -537,8 +652,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       )
     );
     setActiveTabId(created.path);
-    setRecentFiles(rememberRecentFile(created.path, created.name));
-  }, [activeTab]);
+    trackRecent(created.path, created.name);
+  }, [activeTab, trackRecent]);
 
   const saveActiveFile = useCallback(async () => {
     if (!activeTab) return;
@@ -554,8 +669,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           : tab
       )
     );
-    setRecentFiles(rememberRecentFile(activeTab.path, activeTab.name));
-  }, [activeTab, saveActiveFileAs]);
+    trackRecent(activeTab.path, activeTab.name);
+  }, [activeTab, saveActiveFileAs, trackRecent]);
 
   const openQuickLook = useCallback(
     (file?: WorkspaceFileNode) => {
@@ -602,6 +717,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setSettingsSection,
     settings,
     updateSettings,
+    setupCompleted,
+    completeSetup,
+    settingsReady,
     files,
     expandedDirs,
     toggleDir,

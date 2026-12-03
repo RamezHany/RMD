@@ -25,6 +25,7 @@ function RmdShell() {
     closeTab,
     activeTab,
     tabs,
+    settingsReady,
   } = useAppState();
 
   useEffect(() => {
@@ -110,6 +111,10 @@ function RmdShell() {
     const content = await file.text();
     openDroppedFile(file.name, content);
   };
+
+  if (!settingsReady) {
+    return <div className="app-shell" aria-busy="true" />;
+  }
 
   return (
     <div

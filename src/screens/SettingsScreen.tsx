@@ -54,7 +54,6 @@ export function SettingsScreen() {
       </aside>
 
       <section className="settings-content">
-        {/* TODO(issue): Persist settings changes to platform config JSON via Rust commands */}
         {settingsSection === "general" && (
           <div>
             <h1 className="settings-heading">General</h1>
