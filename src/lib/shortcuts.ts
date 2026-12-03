@@ -12,6 +12,7 @@ export type ShortcutAction =
   | "modeSplit"
   | "modeRead"
   | "quickLook"
+  | "toggleSidebar"
   | "settings"
   | "find";
 
@@ -31,6 +32,7 @@ export const SHORTCUT_LABELS: Record<ShortcutAction, string> = {
   modeSplit: "Switch to Split",
   modeRead: "Switch to Read",
   quickLook: "Quick Look",
+  toggleSidebar: "Toggle sidebar",
   settings: "Open Settings",
   find: "Find in file",
 };
@@ -49,6 +51,7 @@ export const DEFAULT_SHORTCUTS: ShortcutMap = {
   modeSplit: "Ctrl+3",
   modeRead: "Ctrl+4",
   quickLook: "Space",
+  toggleSidebar: "Ctrl+B",
   settings: "Ctrl+,",
   find: "Ctrl+F",
 };

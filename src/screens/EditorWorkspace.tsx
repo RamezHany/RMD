@@ -31,6 +31,10 @@ export function EditorWorkspace() {
     previewRef.current?.scrollToHeading(heading.id);
   };
 
+  const sidebar = settings.sidebarOpen ? (
+    <Sidebar onSelectHeading={handleSelectHeading} />
+  ) : null;
+
   const startResize = () => {
     setDraggingSplit(true);
     const onMove = (e: MouseEvent) => {
@@ -53,7 +57,10 @@ export function EditorWorkspace() {
     return (
       <div className="editor-workspace">
         <FileConflictBanner />
-        <WriteModeEditor onSelectHeading={handleSelectHeading} />
+        <div className="editor-main">
+          {sidebar}
+          <WriteModeEditor onSelectHeading={handleSelectHeading} />
+        </div>
       </div>
     );
   }
@@ -66,7 +73,7 @@ export function EditorWorkspace() {
       <div className="editor-workspace">
         <FileConflictBanner />
         <div className="editor-main">
-          <Sidebar onSelectHeading={handleSelectHeading} />
+          {sidebar}
           <div className="read-canvas">
             <MarkdownPreview
               ref={previewRef}
@@ -86,7 +93,7 @@ export function EditorWorkspace() {
       <div className="editor-workspace">
         <FileConflictBanner />
         <div className="editor-main">
-          <Sidebar onSelectHeading={handleSelectHeading} />
+          {sidebar}
           <CodeEditor
             ref={codeEditorRef}
             value={activeTab?.content ?? ""}
@@ -105,7 +112,7 @@ export function EditorWorkspace() {
     <div className="editor-workspace">
       <FileConflictBanner />
       <div className="editor-main">
-        <Sidebar onSelectHeading={handleSelectHeading} />
+        {sidebar}
         <div className="split-container" ref={splitContainerRef}>
           <div className="split-editor-pane" style={{ width: `${splitRatio * 100}%` }}>
             <CodeEditor
