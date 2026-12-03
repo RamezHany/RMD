@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { Component, useEffect, useRef, type ErrorInfo, type ReactNode } from "react";
 import { AppStateProvider, useAppState } from "./state/appStore";
 import { TitleBar } from "./components/TitleBar";
 import { StatusBar } from "./components/StatusBar";
@@ -13,12 +13,53 @@ import {
   finishWindowClose,
   listenForNativeFileDrops,
   listenForWindowCloseRequest,
+  logWebviewError,
 } from "./lib/bridge";
+import { ErrorScreen } from "./screens/ErrorScreen";
 import { ShortcutAction, eventMatchesShortcut } from "./lib/shortcuts";
+
+class RmdErrorBoundary extends Component<
+  { children: ReactNode },
+  { error: Error | null }
+> {
+  state = { error: null as Error | null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    void logWebviewError(error.message, info.componentStack ?? undefined);
+  }
+
+  render() {
+    if (this.state.error) return <ErrorScreen error={this.state.error} />;
+    return this.props.children;
+  }
+}
 
 function RmdShell() {
   const quickLookWindow = useQuickLookWindowMode();
   const closingRef = useRef(false);
+
+  useEffect(() => {
+    const onError = (event: ErrorEvent) => {
+      const source = event.filename
+        ? `${event.filename}:${event.lineno}:${event.colno}`
+        : undefined;
+      void logWebviewError(event.message, source);
+    };
+    const onRejection = (event: PromiseRejectionEvent) => {
+      void logWebviewError(`Unhandled promise rejection: ${String(event.reason)}`);
+    };
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
+    return () => {
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onRejection);
+    };
+  }, []);
+
   const {
     screen,
     setEditorMode,
@@ -310,8 +351,10 @@ function RmdShell() {
 
 export default function App() {
   return (
-    <AppStateProvider>
-      <RmdShell />
-    </AppStateProvider>
+    <RmdErrorBoundary>
+      <AppStateProvider>
+        <RmdShell />
+      </AppStateProvider>
+    </RmdErrorBoundary>
   );
 }

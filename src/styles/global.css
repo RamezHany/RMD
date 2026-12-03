@@ -1914,3 +1914,62 @@ a:hover {
   font-weight: 500;
   color: var(--text-primary);
 }
+
+/* Friendly error screen (local diagnostics only, no network) */
+.error-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+}
+
+.error-screen-card {
+  width: min(620px, 100%);
+  padding: 28px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--text-primary);
+}
+
+.error-screen-card h1 {
+  margin: 0 0 10px;
+  font-size: 22px;
+}
+
+.error-screen-card p {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.error-screen-message,
+.error-screen-details pre {
+  margin: 14px 0;
+  padding: 12px;
+  max-height: 240px;
+  overflow: auto;
+  background: var(--bg-navy-900);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+}
+
+.error-screen-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.error-screen-hint {
+  color: var(--code-amber) !important;
+}
+
+.error-screen-details summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-muted);
+}
