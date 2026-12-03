@@ -505,6 +505,32 @@ export async function listWorkspaceFiles(root: string): Promise<
   return invoke("list_workspace_files", { root });
 }
 
+export type FileWatcherEventKind = "Modified" | "Removed";
+
+export interface FileWatcherEvent {
+  kind: FileWatcherEventKind;
+  path: string;
+}
+
+export async function watchOpenFiles(paths: string[]): Promise<void> {
+  if (!isTauriRuntime()) return;
+  const diskPaths = paths.filter(
+    (path) => path && !path.startsWith("sample://") && !path.startsWith("untitled://")
+  );
+  await invoke("watch_open_files", { paths: diskPaths });
+}
+
+export async function listenForFileWatcherEvents(
+  onEvent: (event: FileWatcherEvent) => void
+): Promise<() => void> {
+  if (!isTauriRuntime()) {
+    return () => undefined;
+  }
+  return listen<FileWatcherEvent>("rmd://file-watcher-event", (event) => {
+    onEvent(event.payload);
+  });
+}
+
 export async function confirmDiscardChanges(fileName: string): Promise<boolean> {
   if (isTauriRuntime()) {
     return ask(`"${fileName}" has unsaved changes. Discard them?`, {

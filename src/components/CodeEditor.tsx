@@ -169,9 +169,13 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     if (!view) return;
     const current = view.state.doc.toString();
     if (current !== value) {
+      const prevHead = view.state.selection.main.head;
       isInternalSync.current = true;
       view.dispatch({
         changes: { from: 0, to: current.length, insert: value },
+        selection: {
+          anchor: Math.min(prevHead, value.length),
+        },
       });
       isInternalSync.current = false;
     }

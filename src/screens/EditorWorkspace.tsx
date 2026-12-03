@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { HeadingItem } from "../lib/bridge";
 import { useAppState } from "../state/appStore";
 import { CodeEditor, CodeEditorHandle } from "../components/CodeEditor";
+import { FileConflictBanner } from "../components/FileConflictBanner";
 import { MarkdownPreview, MarkdownPreviewHandle } from "../components/MarkdownPreview";
 import { Sidebar } from "../components/Sidebar";
 import { WriteModeEditor } from "../components/WriteModeEditor";
@@ -49,7 +50,12 @@ export function EditorWorkspace() {
   };
 
   if (editorMode === "write") {
-    return <WriteModeEditor onSelectHeading={handleSelectHeading} />;
+    return (
+      <div className="editor-workspace">
+        <FileConflictBanner />
+        <WriteModeEditor onSelectHeading={handleSelectHeading} />
+      </div>
+    );
   }
 
   const minutesRead = Math.max(1, Math.ceil(wordCount / 200));
@@ -58,6 +64,7 @@ export function EditorWorkspace() {
   if (editorMode === "read") {
     return (
       <div className="editor-workspace">
+        <FileConflictBanner />
         <div className="editor-main">
           <Sidebar onSelectHeading={handleSelectHeading} />
           <div className="read-canvas">
@@ -77,6 +84,7 @@ export function EditorWorkspace() {
   if (editorMode === "code") {
     return (
       <div className="editor-workspace">
+        <FileConflictBanner />
         <div className="editor-main">
           <Sidebar onSelectHeading={handleSelectHeading} />
           <CodeEditor
@@ -95,6 +103,7 @@ export function EditorWorkspace() {
 
   return (
     <div className="editor-workspace">
+      <FileConflictBanner />
       <div className="editor-main">
         <Sidebar onSelectHeading={handleSelectHeading} />
         <div className="split-container" ref={splitContainerRef}>

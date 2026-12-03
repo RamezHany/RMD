@@ -6,6 +6,7 @@ import {
 } from "../data/sampleWorkspace";
 import {
   DEFAULT_PERSISTED_SETTINGS,
+  FileWatcherEvent,
   HeadingItem,
   LaunchTarget,
   PersistedAppSettings,
@@ -14,6 +15,7 @@ import {
   createMarkdownFile,
   getLaunchTarget,
   listWorkspaceFiles,
+  listenForFileWatcherEvents,
   listenForLaunchTargets,
   loadAppSettings,
   openFileDialog,
@@ -24,6 +26,7 @@ import {
   saveAppSettings,
   saveFileDialog,
   saveMarkdownFile,
+  watchOpenFiles,
 } from "../lib/bridge";
 
 export type AppScreen = "editor" | "welcome" | "setup" | "settings" | "about";
@@ -60,6 +63,13 @@ export interface CursorPosition {
   line: number;
   col: number;
   lineCount: number;
+}
+
+export interface FileConflictState {
+  tabId: string;
+  path: string;
+  name: string;
+  kind: "Modified" | "Removed";
 }
 
 interface AppStateContextValue {
@@ -109,6 +119,8 @@ interface AppStateContextValue {
   launchNotice: string | null;
   clearLaunchNotice: () => void;
   applyLaunchTarget: (target: LaunchTarget) => Promise<void>;
+  fileConflict: FileConflictState | null;
+  resolveFileConflict: (choice: "reload" | "keep") => Promise<void>;
 }
 
 const DEFAULT_SETTINGS: RmdSettings = {
@@ -230,6 +242,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [recentFiles, setRecentFiles] = useState<RecentFileEntry[]>([]);
   const [launchNotice, setLaunchNotice] = useState<string | null>(null);
   const [launchHandled, setLaunchHandled] = useState(false);
+  const [fileConflict, setFileConflict] = useState<FileConflictState | null>(null);
 
   const [tabs, setTabs] = useState<OpenDocumentTab[]>(() => [
     {
@@ -631,6 +644,157 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [activeTabId]
   );
 
+  const pathsMatch = useCallback((a: string, b: string) => {
+    return a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();
+  }, []);
+
+  const handleWatcherEvent = useCallback(
+    async (event: FileWatcherEvent) => {
+      const tab = tabs.find((item) => pathsMatch(item.path, event.path));
+      if (!tab) return;
+
+      if (event.kind === "Removed") {
+        setFileConflict({
+          tabId: tab.id,
+          path: tab.path,
+          name: tab.name,
+          kind: "Removed",
+        });
+        return;
+      }
+
+      if (!isDirtyTab(tab)) {
+        try {
+          const opened = await readMarkdownFile(tab.path);
+          setTabs((prev) =>
+            prev.map((item) =>
+              item.id === tab.id
+                ? {
+                    ...item,
+                    content: opened.content,
+                    savedContent: opened.content,
+                    updatedAgo: "just now",
+                  }
+                : item
+            )
+          );
+          setFileConflict((prev) => (prev?.tabId === tab.id ? null : prev));
+        } catch {
+          setFileConflict({
+            tabId: tab.id,
+            path: tab.path,
+            name: tab.name,
+            kind: "Removed",
+          });
+        }
+        return;
+      }
+
+      setFileConflict({
+        tabId: tab.id,
+        path: tab.path,
+        name: tab.name,
+        kind: "Modified",
+      });
+    },
+    [pathsMatch, tabs]
+  );
+
+  const resolveFileConflict = useCallback(
+    async (choice: "reload" | "keep") => {
+      if (!fileConflict) return;
+      const tab = tabs.find((item) => item.id === fileConflict.tabId);
+      if (!tab) {
+        setFileConflict(null);
+        return;
+      }
+
+      if (choice === "keep") {
+        setFileConflict(null);
+        return;
+      }
+
+      if (fileConflict.kind === "Removed") {
+        setFileConflict(null);
+        await closeTab(tab.id);
+        return;
+      }
+
+      try {
+        const opened = await readMarkdownFile(tab.path);
+        setTabs((prev) =>
+          prev.map((item) =>
+            item.id === tab.id
+              ? {
+                  ...item,
+                  content: opened.content,
+                  savedContent: opened.content,
+                  updatedAgo: "just now",
+                }
+              : item
+          )
+        );
+      } catch {
+        // Keep local edits if reload fails.
+      }
+      setFileConflict(null);
+    },
+    [closeTab, fileConflict, tabs]
+  );
+
+  useEffect(() => {
+    const paths = tabs
+      .map((tab) => tab.path)
+      .filter((path) => !path.startsWith("sample://") && !path.startsWith("untitled://"));
+    void watchOpenFiles(paths);
+  }, [tabs]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void listenForFileWatcherEvents((event) => {
+      void handleWatcherEvent(event);
+    }).then((stop) => {
+      if (disposed) {
+        stop();
+        return;
+      }
+      unlisten = stop;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [handleWatcherEvent]);
+
+  useEffect(() => {
+    if (!settings.autosave || !activeTab) return;
+    if (activeTab.path.startsWith("sample://") || activeTab.path.startsWith("untitled://")) {
+      return;
+    }
+    if (!isDirtyTab(activeTab)) return;
+
+    const handle = window.setTimeout(() => {
+      void (async () => {
+        try {
+          await saveMarkdownFile(activeTab.path, activeTab.content);
+          setTabs((prev) =>
+            prev.map((tab) =>
+              tab.id === activeTab.id
+                ? { ...tab, savedContent: activeTab.content, updatedAgo: "just now" }
+                : tab
+            )
+          );
+          setFileConflict((prev) => (prev?.tabId === activeTab.id ? null : prev));
+        } catch {
+          // Leave the tab dirty; user can save manually.
+        }
+      })();
+    }, 800);
+
+    return () => window.clearTimeout(handle);
+  }, [activeTab, settings.autosave]);
+
   const saveActiveFileAs = useCallback(async () => {
     if (!activeTab) return;
     const chosen = await saveFileDialog(activeTab.name);
@@ -755,6 +919,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     launchNotice,
     clearLaunchNotice,
     applyLaunchTarget,
+    fileConflict,
+    resolveFileConflict,
   };
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
