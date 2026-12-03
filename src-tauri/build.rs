@@ -1,49 +1,11 @@
 fn main() {
-    tauri_build::build();
-
-    // tauri-build writes the standard VersionInfo strings, but does not expose
-    // fields such as OriginalFilename. On Windows targets compile the same
-    // resource once more, now with every standard field filled, so the linked
-    // rmd.exe resource is the complete one.
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
-        complete_version_info();
-    }
-}
-
-fn complete_version_info() {
-    use tauri_winres::{VersionInfo, WindowsResource};
-
-    let version = std::env::var("CARGO_PKG_VERSION").unwrap_or_else(|_| "0.0.0".into());
-    let parts: Vec<u64> = version
-        .split('.')
-        .map(|part| part.parse::<u64>().unwrap_or(0))
-        .collect();
-    let packed = (parts.first().copied().unwrap_or(0) << 48)
-        | (parts.get(1).copied().unwrap_or(0) << 32)
-        | (parts.get(2).copied().unwrap_or(0) << 16);
-
-    let mut res = WindowsResource::new();
-    res.set_version_info(VersionInfo::FILEVERSION, packed);
-    res.set_version_info(VersionInfo::PRODUCTVERSION, packed);
-    res.set("FileVersion", &version);
-    res.set("ProductVersion", &version);
-    res.set("ProductName", "RMD");
-    res.set("CompanyName", "Ramez Hany (Syncode)");
-    res.set(
-        "FileDescription",
-        "RMD — A Markdown editor & viewer with taste, built for READMEs.",
-    );
-    res.set(
-        "LegalCopyright",
-        "Copyright © 2026 Ramez Hany (Syncode). Licensed under Apache-2.0.",
-    );
-    res.set("OriginalFilename", "rmd.exe");
-    res.set("InternalName", "RMD");
-    res.set("Comments", "Offline Markdown editor and viewer. No AI, no telemetry.");
-    res.set("LegalTrademarks", "RMD is a trademark of Ramez Hany (Syncode).");
-    res.set("LegalTrademark", "RMD is a trademark of Ramez Hany (Syncode).");
-    res.set_manifest_file("windows/windows-app-manifest.xml");
-    res.set_icon_with_id("icons/icon.ico", "32512");
-    res.compile_for_everything()
-        .expect("failed to compile complete Windows VersionInfo resource");
+    // One Windows resource only. A second tauri-winres compile (as in #71) links a
+    // duplicate VERSION resource and fails MSVC with CVT1100 / LNK1123.
+    // Extra VersionInfo strings live in [package.metadata.tauri-winres] (Cargo.toml);
+    // tauri-build's WindowsResource::new() reads them before applying tauri.conf fields.
+    // Docs: https://docs.rs/tauri-winres/latest/tauri_winres/struct.WindowsResource.html
+    let windows = tauri_build::WindowsAttributes::new()
+        .app_manifest(include_str!("windows/windows-app-manifest.xml"));
+    tauri_build::try_build(tauri_build::Attributes::new().windows_attributes(windows))
+        .expect("failed to run tauri-build");
 }

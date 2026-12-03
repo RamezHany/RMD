@@ -12,7 +12,15 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
-tauri-winres = "0.3"
+
+# Extra VersionInfo strings for the single Windows resource that tauri-build emits.
+# Do not also call tauri-winres from build.rs — that duplicates VERSION and breaks MSVC.
+[package.metadata.tauri-winres]
+OriginalFilename = "rmd.exe"
+InternalName = "RMD"
+Comments = "Offline Markdown editor and viewer. No AI, no telemetry."
+LegalTrademark = "RMD is a trademark of Ramez Hany (Syncode)."
+LegalTrademarks = "RMD is a trademark of Ramez Hany (Syncode)."
 
 [dependencies]
 tauri = { version = "2", features = ["protocol-asset", "tray-icon"] }
