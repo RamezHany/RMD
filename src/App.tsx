@@ -109,6 +109,7 @@ function RmdShell() {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (e.key === "Escape" && quickLookFile) {
         e.preventDefault();
         closeQuickLook();
@@ -121,7 +122,7 @@ function RmdShell() {
         tag === "input" ||
         tag === "textarea" ||
         target?.isContentEditable ||
-        target?.closest?.(".ProseMirror");
+        target?.closest?.(".ProseMirror, .cm-content, .codemirror-host");
 
       for (const [action, chord] of Object.entries(settings.shortcuts) as Array<
         [ShortcutAction, string]
@@ -133,10 +134,11 @@ function RmdShell() {
           return;
         }
 
-        // Don't steal plain Space / printable chords while typing in fields,
-        // except chorded shortcuts that include Ctrl/Meta/Alt.
+        // Don't steal plain Space / printable chords while typing in fields or
+        // in the CodeMirror editor, including the Quick Look binding. Only
+        // chorded shortcuts (Ctrl/Meta/Alt) may fire there.
         const chorded = /ctrl|meta|alt/i.test(chord);
-        if (typingInField && !chorded && action !== "quickLook") {
+        if (!chorded && typingInField) {
           continue;
         }
         // Sidebar file rows handle Quick Look Space themselves.
