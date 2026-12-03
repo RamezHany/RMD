@@ -196,6 +196,16 @@
   color: var(--paper-muted);
 }
 
+.markdown-paper blockquote[data-rtl="true"] {
+  border-left: 0;
+  border-right: 3px solid var(--accent);
+}
+
+.markdown-paper .markdown-alert[data-rtl="true"] {
+  border-left-width: 0;
+  border-right-width: 4px;
+}
+
 .markdown-paper .markdown-alert {
   border-radius: 8px;
   border-left-width: 4px;

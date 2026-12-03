@@ -175,6 +175,86 @@ fn polish_task_lists(html: &str) -> String {
     out
 }
 
+const DIRECTION_TAGS: &[&str] = &[
+    "p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "table", "tr",
+    "th", "td",
+];
+
+fn first_strong_is_rtl(text: &str) -> bool {
+    for ch in text.chars() {
+        let cp = ch as u32;
+        if (0x0590..=0x08FF).contains(&cp)
+            || (0xFB1D..=0xFDFF).contains(&cp)
+            || (0xFE70..=0xFEFF).contains(&cp)
+        {
+            return true;
+        }
+        if ch.is_ascii_alphabetic() || ('\u{00C0}'..='\u{058F}').contains(&ch) {
+            return false;
+        }
+    }
+    false
+}
+
+fn html_text_is_rtl(fragment: &str) -> bool {
+    let mut text = String::new();
+    let mut in_tag = false;
+    for ch in fragment.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            _ if !in_tag => text.push(ch),
+            _ => {}
+        }
+    }
+    first_strong_is_rtl(&text)
+}
+
+/// Mark rendered blocks with their natural direction. `dir="auto"` lets the
+/// browser apply the Unicode bidi algorithm to mixed Arabic/English content;
+/// blockquotes also get an explicit RTL marker so CSS can move their bar.
+fn add_auto_direction(html: &str) -> String {
+    let mut out = String::with_capacity(html.len() + 128);
+    let mut i = 0;
+    while let Some(open_rel) = html[i..].find('<') {
+        let open = i + open_rel;
+        out.push_str(&html[i..open]);
+        let Some(close_rel) = html[open..].find('>') else {
+            out.push_str(&html[open..]);
+            return out;
+        };
+        let close = open + close_rel;
+        let inner = &html[open + 1..close];
+        let name_len = inner.bytes().take_while(|b| b.is_ascii_alphanumeric()).count();
+        let name = &inner[..name_len];
+        if !inner.starts_with('/') && DIRECTION_TAGS.contains(&name) && !inner.contains("dir=") {
+            out.push('<');
+            out.push_str(name);
+            if name == "blockquote" {
+                let after = &html[close + 1..];
+                let rtl = after
+                    .find("</blockquote>")
+                    .map(|idx| html_text_is_rtl(&after[..idx]))
+                    .unwrap_or(false);
+                if rtl {
+                    out.push_str(" dir=\"rtl\" data-rtl=\"true\"");
+                } else {
+                    out.push_str(" dir=\"auto\"");
+                }
+            } else {
+                out.push_str(" dir=\"auto\"");
+            }
+            out.push_str(&inner[name_len..]);
+            out.push('>');
+        } else {
+            out.push_str(&html[open..=close]);
+        }
+        i = close + 1;
+    }
+    out.push_str(&html[i..]);
+    out
+}
+
 /// Render raw Markdown to sanitized GitHub-style HTML and extract TOC headings.
 pub fn render_markdown_to_html(source: &str) -> RenderedMarkdown {
     render_markdown_to_html_with_base(source, None)
@@ -310,7 +390,7 @@ pub fn render_markdown_to_html_with_base(
 
     let mut raw_html = String::with_capacity(source.len().saturating_mul(2));
     html::push_html(&mut raw_html, events.into_iter());
-    let raw_html = polish_task_lists(&raw_html);
+    let raw_html = add_auto_direction(&polish_task_lists(&raw_html));
 
     let mut allowed_tags: HashSet<&str> = Builder::default().clone_tags();
     allowed_tags.extend([
@@ -320,7 +400,7 @@ pub fn render_markdown_to_html_with_base(
     let mut cleaner = Builder::default();
     cleaner
         .tags(allowed_tags)
-        .add_generic_attributes(["id", "class"])
+        .add_generic_attributes(["id", "class", "dir", "data-rtl"])
         .add_tag_attributes("input", ["type", "checked", "disabled"])
         .add_tag_attributes("code", ["class"])
         .add_tag_attributes("pre", ["class"])
@@ -413,6 +493,22 @@ mod tests {
         assert!(rendered.html.contains("badge.svg"));
         assert!(!rendered.html.contains("src=\"./assets"));
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn arabic_blocks_are_marked_rtl() {
+        let rendered = render_markdown_to_html(
+            "# مرحبا\n\nنص عربي مع Markdown و2026.\n\n- العنصر الأول\n\n| الاسم | القيمة |\n| --- | --- |\n| رمد | 1 |\n\n> اقتباس عربي\n",
+        );
+        assert!(rendered.html.contains("<p dir=\"auto\">"), "{}", rendered.html);
+        assert!(rendered.html.contains("<ul dir=\"auto\">"), "{}", rendered.html);
+        assert!(rendered.html.contains("<li dir=\"auto\">"), "{}", rendered.html);
+        assert!(rendered.html.contains("<table dir=\"auto\">"), "{}", rendered.html);
+        assert!(
+            rendered.html.contains("data-rtl=\"true\""),
+            "{}",
+            rendered.html
+        );
     }
 
     #[test]
