@@ -231,6 +231,14 @@ fn html_text_is_rtl(fragment: &str) -> bool {
 /// Mark rendered blocks with their natural direction. `dir="auto"` lets the
 /// browser apply the Unicode bidi algorithm to mixed Arabic/English content;
 /// blockquotes also get an explicit RTL marker so CSS can move their bar.
+/// pulldown-cmark emits `style="text-align: …"` on table cells, but the HTML
+/// sanitizer strips `style`. Keep the safe alignment values as a data attribute
+/// so the preview CSS can honour them.
+fn preserve_table_alignment(html: &str) -> String {
+    html.replace(" style=\"text-align: left\"", " data-align=\"left\"")
+        .replace(" style=\"text-align: right\"", " data-align=\"right\"")
+}
+
 fn add_auto_direction(html: &str) -> String {
     let mut out = String::with_capacity(html.len() + 128);
     let mut i = 0;
@@ -408,7 +416,7 @@ pub fn render_markdown_to_html_with_base(
 
     let mut raw_html = String::with_capacity(source.len().saturating_mul(2));
     html::push_html(&mut raw_html, events.into_iter());
-    let raw_html = add_auto_direction(&polish_task_lists(&raw_html));
+    let raw_html = add_auto_direction(&polish_task_lists(&preserve_table_alignment(&raw_html)));
 
     let mut allowed_tags: HashSet<&str> = Builder::default().clone_tags();
     allowed_tags.extend([
@@ -418,7 +426,7 @@ pub fn render_markdown_to_html_with_base(
     let mut cleaner = Builder::default();
     cleaner
         .tags(allowed_tags)
-        .add_generic_attributes(["id", "class", "dir", "data-rtl"])
+        .add_generic_attributes(["id", "class", "dir", "data-rtl", "data-align"])
         .add_tag_attributes("input", ["type", "checked", "disabled"])
         .add_tag_attributes("code", ["class"])
         .add_tag_attributes("pre", ["class"])
@@ -485,6 +493,16 @@ mod tests {
         assert!(rendered.html.contains("<table"));
         assert!(rendered.html.contains(">Name</th>"));
         assert!(rendered.html.contains(">rmd</td>"));
+    }
+
+    #[test]
+    fn keeps_explicit_table_alignment_and_defaults_unaligned_to_start() {
+        let aligned = render_markdown_to_html(
+            "| Name | Value |\n| --- | ---: |\n| rmd | 1 |\n",
+        );
+        assert!(aligned.html.contains("data-align=\"right\""), "{}", aligned.html);
+        let plain = render_markdown_to_html("| Name | Value |\n| --- | --- |\n| rmd | 1 |\n");
+        assert!(!plain.html.contains("data-align"), "{}", plain.html);
     }
 
     #[test]
