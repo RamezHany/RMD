@@ -109,7 +109,7 @@ fn normalize_settings(mut settings: AppSettings) -> AppSettings {
     if !allowed_views.contains(&settings.default_view.as_str()) {
         settings.default_view = "read".into();
     }
-    if settings.preview_theme != "light" && settings.preview_theme != "dark" {
+    if !matches!(settings.preview_theme.as_str(), "light" | "dark" | "system") {
         settings.preview_theme = "light".into();
     }
     if settings.editor_font_size < 10 || settings.editor_font_size > 24 {
@@ -193,6 +193,16 @@ mod tests {
         save_settings_to_path(&path, &settings).expect("save");
         let loaded = load_settings_from_path(&path);
         assert_eq!(loaded, settings);
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn system_theme_setting_round_trips() {
+        let path = temp_settings_path("system-theme");
+        let mut settings = AppSettings::default();
+        settings.preview_theme = "system".into();
+        save_settings_to_path(&path, &settings).expect("save");
+        assert_eq!(load_settings_from_path(&path).preview_theme, "system");
         let _ = fs::remove_file(&path);
     }
 

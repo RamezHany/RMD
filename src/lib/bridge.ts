@@ -307,7 +307,7 @@ export interface PersistedAppSettings {
   setDefaultAppForMd: boolean;
   runInBackground: boolean;
   launchAtLogin: boolean;
-  previewTheme: "light" | "dark";
+  previewTheme: "light" | "dark" | "system";
   sidebarOpen: boolean;
   editorFontSize: number;
   tabSize: number;
@@ -348,7 +348,7 @@ function normalizePersistedSettings(raw: Partial<PersistedAppSettings> | null | 
   };
   const views = ["code", "write", "split", "read"] as const;
   if (!views.includes(merged.defaultView)) merged.defaultView = "read";
-  if (merged.previewTheme !== "light" && merged.previewTheme !== "dark") {
+  if (!["light", "dark", "system"].includes(merged.previewTheme)) {
     merged.previewTheme = "light";
   }
   if (typeof merged.sidebarOpen !== "boolean") merged.sidebarOpen = true;
@@ -735,6 +735,29 @@ export async function listenForLaunchTargets(
   return listen<LaunchTarget>("rmd://open-launch-target", (event) => {
     onTarget(event.payload);
   });
+}
+
+export type RmdTheme = "light" | "dark";
+
+/** `null` makes the native window follow the operating system theme. */
+export async function setNativeTheme(theme: RmdTheme | null): Promise<void> {
+  if (!isTauriRuntime()) return;
+  try {
+    await getCurrentWindow().setTheme(theme);
+  } catch {
+    // Older runtimes may not expose theme control; CSS still follows the OS.
+  }
+}
+
+export async function listenForNativeThemeChange(
+  onTheme: (theme: RmdTheme) => void
+): Promise<() => void> {
+  if (!isTauriRuntime()) return () => undefined;
+  try {
+    return await getCurrentWindow().onThemeChanged((event) => onTheme(event.payload));
+  } catch {
+    return () => undefined;
+  }
 }
 
 export type SnapZone =

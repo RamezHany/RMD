@@ -290,15 +290,26 @@ export function SettingsScreen() {
           <div>
             <h1 className="settings-heading">Appearance</h1>
             <p className="settings-subheading">
-              RH Navy workspace chrome with selectable light or dark GitHub preview paper.
+              RH Navy workspace chrome with light, dark, or automatic GitHub preview paper.
             </p>
             <div className="settings-group-label">PREVIEW PAPER THEME</div>
-            <div className="rh-segment" style={{ width: 220 }}>
+            <div className="rh-segment" style={{ width: 300 }} role="group" aria-label="Preview theme">
+              <button
+                type="button"
+                className={`rh-segment-btn ${
+                  settings.previewTheme === "system" ? "rh-segment-btn--active" : ""
+                }`}
+                aria-pressed={settings.previewTheme === "system"}
+                onClick={() => updateSettings({ previewTheme: "system" })}
+              >
+                System
+              </button>
               <button
                 type="button"
                 className={`rh-segment-btn ${
                   settings.previewTheme === "light" ? "rh-segment-btn--active" : ""
                 }`}
+                aria-pressed={settings.previewTheme === "light"}
                 onClick={() => updateSettings({ previewTheme: "light" })}
               >
                 GitHub Light
@@ -308,6 +319,7 @@ export function SettingsScreen() {
                 className={`rh-segment-btn ${
                   settings.previewTheme === "dark" ? "rh-segment-btn--active" : ""
                 }`}
+                aria-pressed={settings.previewTheme === "dark"}
                 onClick={() => updateSettings({ previewTheme: "dark" })}
               >
                 RH Navy Dark
