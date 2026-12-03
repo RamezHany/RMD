@@ -4,9 +4,9 @@
 
 RMD is a cross-platform (Windows · macOS · Linux) Markdown editor and viewer with a built-in, fully offline mini model that helps you *design* your documents — badges, headers, tables, layout — instead of just typing them.
 
-> 🚧 **Status: pre-alpha — design complete.** The product spec is final (see [docs/SPEC.md](docs/SPEC.md)) and the full UI/UX design is done in Figma (see [Design](#design) below). Coding starts next. Watch the repo if you want to follow along.
+> ✅ **Status: v0.1.0 released** — editor & viewer only (no AI). See [CHANGELOG.md](CHANGELOG.md) and [docs/v0.1-release-audit.md](docs/v0.1-release-audit.md).
 >
-> 🤖 **Release note:** the first release (v0.1) ships **without the AI assistant** — a fast editor and viewer only. The offline model arrives in a later release.
+> 🤖 **Release note:** v0.1 ships **without the AI assistant**. The offline model arrives in a later release (#13–#15).
 
 ## The story
 
