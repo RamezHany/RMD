@@ -284,7 +284,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [wordCount, setWordCount] = useState<number>(0);
   const [cursor, setCursor] = useState<CursorPosition>({ line: 10, col: 24, lineCount: 24 });
   const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
-  const [readingProgress, setReadingProgress] = useState<number>(38);
+  // A document that fits on one screen is fully visible; progress starts at 100
+  // and the preview corrects it for documents that actually scroll.
+  const [readingProgress, setReadingProgress] = useState<number>(100);
   const [previewLineLimit, setPreviewLineLimit] = useState(PREVIEW_CHUNK_LINES);
   const [previewTruncated, setPreviewTruncated] = useState(false);
   const [previewRenderedLines, setPreviewRenderedLines] = useState(0);
