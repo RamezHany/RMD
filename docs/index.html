@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RMD — a fast Markdown editor &amp; viewer</title>
+  <meta name="description" content="RMD is a fast, private Markdown editor and viewer for Windows. Four modes, Quick Look, a file tree and outline, and no network calls." />
+  <link rel="icon" href="assets/rmd-mark.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="assets/styles.css" />
+  <script src="assets/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="index.html"><img class="brand-mark" src="assets/rmd-mark.svg" alt="" /><span class="brand-name">RMD</span></a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#modes">Modes</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="docs/">Docs</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href="https://github.com/RamezHany/RMD/releases/latest">Download for Windows</a>
+      <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <span class="eyebrow">Markdown, designed.</span>
+          <h1>RMD<span class="accent">.</span></h1>
+          <p class="pitch">A fast Markdown editor &amp; viewer with taste.</p>
+          <p class="lede">Write in four modes, preview as you type, and open any Markdown file instantly with Quick Look. Built for READMEs, notes and docs — fully offline.</p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="https://github.com/RamezHany/RMD/releases/latest">Download for Windows</a>
+            <a class="btn btn-secondary" href="docs/">Read the docs</a>
+          </div>
+          <div class="tags"><span class="tag">Windows installer</span><span class="tag">No network calls</span><span class="tag">No AI features</span></div>
+        </div>
+        <figure class="window-frame">
+          <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">RMD — Split mode</span></div>
+          <img src="assets/screenshots/split.png" alt="RMD Split mode: Markdown source on the left, rendered preview on the right" />
+          <figcaption>Split mode — source and rendered preview side by side.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="block" id="screenshots">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>The actual app</h2>
+          <p>These are captures of RMD's own interface at desktop size — no mockups of another product.</p>
+        </div>
+        <div class="shot-grid">
+          <figure class="window-frame">
+            <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Split</span></div>
+            <img src="assets/screenshots/split.png" alt="RMD Split mode with editor and live preview" />
+            <figcaption>Split — edit Markdown and watch the preview.</figcaption>
+          </figure>
+          <figure class="window-frame">
+            <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Code</span></div>
+            <img src="assets/screenshots/code.png" alt="RMD Code mode with syntax-highlighted Markdown" />
+            <figcaption>Code — full-width, syntax-highlighted Markdown.</figcaption>
+          </figure>
+          <figure class="window-frame">
+            <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Read</span></div>
+            <img src="assets/screenshots/read.png" alt="RMD Read mode showing a rendered document" />
+            <figcaption>Read — a clean rendered document with outline.</figcaption>
+          </figure>
+          <figure class="window-frame">
+            <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Quick Look</span></div>
+            <img src="assets/screenshots/quicklook.png" alt="RMD Quick Look window showing a rendered Markdown preview" />
+            <figcaption>Quick Look — a dismissible preview of the current file.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Everything you need to read and write Markdown</h2>
+          <p>Small, fast and predictable. RMD stays on your machine.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="feature"><span class="num">01</span><h3>Four modes</h3><p>Code, Write, Split and Read — pick a view for each task and switch any time.</p></article>
+          <article class="feature"><span class="num">02</span><h3>Quick Look</h3><p>Click the eye icon or press Space on a file in the tree to preview it instantly. Esc closes it.</p></article>
+          <article class="feature"><span class="num">03</span><h3>File tree &amp; outline</h3><p>Browse folders and jump between headings from the collapsible sidebar.</p></article>
+          <article class="feature"><span class="num">04</span><h3>Collapsible sidebar</h3><p>Click the panel icon or press Ctrl+B to give the editor the full window width.</p></article>
+          <article class="feature"><span class="num">05</span><h3>Windows .md handler</h3><p>The installer registers RMD for .md and .markdown files so double-click just works.</p></article>
+          <article class="feature"><span class="num">06</span><h3>Offline by design</h3><p>No runtime network calls. The webview policy blocks outbound connections.</p></article>
+          <article class="feature"><span class="num">07</span><h3>Fast on big files</h3><p>A 1 MB Markdown file opens and renders in under a second in release builds.</p></article>
+          <article class="feature"><span class="num">08</span><h3>Native feel</h3><p>Tauri 2 shell, native dialogs, autosave and file-change conflict handling.</p></article>
+          <article class="feature"><span class="num">09</span><h3>No AI features</h3><p>No models, no prompts, no cloud. Just Markdown.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="modes">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Pick a mode, keep your file</h2>
+          <p>All four modes work on the same document. The sidebar and outline stay available in each one.</p>
+        </div>
+        <div class="modes-row">
+          <div>
+            <h3>Code → Split</h3>
+            <p>Start with raw Markdown and syntax highlighting, then switch to Split for a live, GitHub-faithful preview on the right.</p>
+            <ul><li>Ctrl+1 for Code</li><li>Ctrl+3 for Split</li><li>Drag the divider to resize the panes</li></ul>
+          </div>
+          <figure class="window-frame">
+            <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Code</span></div>
+            <img src="assets/screenshots/code.png" alt="RMD Code mode" />
+          </figure>
+        </div>
+        <div class="modes-row">
+          <figure class="window-frame">
+            <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Read</span></div>
+            <img src="assets/screenshots/read.png" alt="RMD Read mode" />
+          </figure>
+          <div>
+            <h3>Write → Read</h3>
+            <p>Use Write for a WYSIWYG view of the same Markdown, or Read for a clean rendered page with a table of contents.</p>
+            <ul><li>Ctrl+2 for Write</li><li>Ctrl+4 for Read</li><li>Esc closes Quick Look and returns to the editor</li></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="final-cta">
+      <div class="wrap">
+        <h2>Ready to open your next README?</h2>
+        <p>Download the Windows installer, or read the docs first.</p>
+        <div class="cta-row" style="justify-content:center">
+          <a class="btn btn-primary" href="https://github.com/RamezHany/RMD/releases/latest">Download for Windows</a>
+          <a class="btn btn-secondary" href="docs/">Read the docs</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <nav aria-label="Footer navigation">
+        <a href="https://github.com/RamezHany/RMD">GitHub repo</a>
+        <a href="https://github.com/RamezHany/RMD/releases">Releases</a>
+        <a href="docs/">Documentation</a>
+      </nav>
+      <small>RMD — by Ramez Hany (Syncode). Apache-2.0.</small>
+    </div>
+  </footer>
+</body>
+</html>
