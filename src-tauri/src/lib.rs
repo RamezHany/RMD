@@ -190,7 +190,13 @@ pub fn run() {
                 quicklook::maybe_open_from_launch(app, &target);
                 return;
             }
+            if target.kind != launch::LaunchKind::None {
+                if let Some(state) = app.try_state::<LaunchState>() {
+                    state.set_target(target.clone());
+                }
+            }
             if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
                 let _ = window.show();
                 let _ = window.set_focus();
             }
