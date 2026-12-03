@@ -9,10 +9,17 @@ interface MarkdownPreviewProps {
   variant: "split" | "read" | "quicklook";
   metaLine?: string;
   onScrollProgress?: (pct: number) => void;
+  truncated?: boolean;
+  renderedLines?: number;
+  totalLines?: number;
+  onShowMore?: () => void;
 }
 
 export const MarkdownPreview = forwardRef<MarkdownPreviewHandle, MarkdownPreviewProps>(
-  function MarkdownPreview({ html, variant, metaLine, onScrollProgress }, ref) {
+  function MarkdownPreview(
+    { html, variant, metaLine, onScrollProgress, truncated, renderedLines, totalLines, onShowMore },
+    ref
+  ) {
     const containerRef = useRef<HTMLDivElement>(null);
 
     useImperativeHandle(ref, () => ({
@@ -54,6 +61,17 @@ export const MarkdownPreview = forwardRef<MarkdownPreviewHandle, MarkdownPreview
         onScroll={handleScroll}
       >
         <div dangerouslySetInnerHTML={{ __html: renderedWithMeta }} />
+        {truncated && (
+          <div className="preview-truncated-notice">
+            <span>
+              Preview shows the first {(renderedLines ?? 0).toLocaleString()} of{" "}
+              {(totalLines ?? 0).toLocaleString()} lines.
+            </span>
+            <button type="button" onClick={onShowMore}>
+              Show more
+            </button>
+          </div>
+        )}
       </div>
     );
   }
