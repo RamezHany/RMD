@@ -852,6 +852,38 @@ a:hover {
 }
 
 /* Write Mode Formatting Toolbar */
+.write-bubble-menu {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #02122e;
+  border: 1px solid #25406b;
+  box-shadow: 0 8px 24px rgba(2, 18, 46, 0.45);
+  z-index: 40;
+}
+
+.write-tiptap-surface {
+  min-height: 420px;
+  outline: none;
+  background: transparent;
+  padding: 0;
+}
+
+.write-tiptap-surface .ProseMirror {
+  outline: none;
+  min-height: 420px;
+}
+
+.write-tiptap-surface .ProseMirror p.is-editor-empty:first-child::before {
+  color: #9fb0c9;
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
 .write-toolbar {
   height: var(--toolbar-height);
   min-height: var(--toolbar-height);
