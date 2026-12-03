@@ -16,7 +16,8 @@ export interface MarkdownPreviewHandle {
 interface MarkdownPreviewProps {
   html: string;
   variant: "split" | "read" | "quicklook";
-  metaLine?: string;
+  /** Separate mixed-direction strings so bidi text cannot run into Latin text. */
+  metaLine?: string[];
   onScrollProgress?: (pct: number) => void;
   truncated?: boolean;
   renderedLines?: number;
@@ -49,8 +50,20 @@ export const MarkdownPreview = forwardRef<MarkdownPreviewHandle, MarkdownPreview
     }));
 
     const renderedWithMeta = useMemo(() => {
-      if (!metaLine) return html;
-      const metaHtml = `<div class="markdown-paper-meta">${metaLine}</div>`;
+      if (!metaLine?.length) return html;
+      const escape = (value: string) =>
+        value
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      const parts = metaLine
+        .map((part, index) => {
+          const separator = index < metaLine.length - 1 ? " · " : "";
+          return `<span dir="auto" class="bidi-isolate">${escape(part)}</span>${separator}`;
+        })
+        .join("");
+      const metaHtml = `<div class="markdown-paper-meta">${parts}</div>`;
       const h1End = html.indexOf("</h1>");
       if (h1End !== -1) {
         return html.slice(0, h1End + 5) + metaHtml + html.slice(h1End + 5);

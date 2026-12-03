@@ -257,6 +257,10 @@ a:hover {
   background: var(--bg-raised);
 }
 
+.bidi-isolate {
+  unicode-bidi: isolate;
+}
+
 .tab-item {
   display: inline-flex;
   flex: 0 0 auto;
