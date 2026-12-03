@@ -17,6 +17,7 @@ export interface CodeEditorHandle {
 interface CodeEditorProps {
   value: string;
   fontSize: number;
+  tabSize: number;
   wordWrap: boolean;
   showLineNumbers: boolean;
   onChange: (value: string) => void;
@@ -90,11 +91,12 @@ function buildRmdTheme(fontSize: number) {
 }
 
 export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor(
-  { value, fontSize, wordWrap, showLineNumbers, onChange, onCursorChange, onScroll },
+  { value, fontSize, tabSize, wordWrap, showLineNumbers, onChange, onCursorChange, onScroll },
   ref
 ) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const tabSizeCompartment = useRef(new Compartment());
   const themeCompartment = useRef(new Compartment());
   const wrapCompartment = useRef(new Compartment());
   const gutterCompartment = useRef(new Compartment());
@@ -144,6 +146,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
         highlightActiveLine(),
         history(),
         markdown(),
+        tabSizeCompartment.current.of(EditorState.tabSize.of(tabSize)),
         syntaxHighlighting(rmdHighlightStyle),
         themeCompartment.current.of(buildRmdTheme(fontSize)),
         wrapCompartment.current.of(wordWrap ? EditorView.lineWrapping : []),
@@ -213,12 +216,13 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     if (!view) return;
     view.dispatch({
       effects: [
+        tabSizeCompartment.current.reconfigure(EditorState.tabSize.of(tabSize)),
         themeCompartment.current.reconfigure(buildRmdTheme(fontSize)),
         wrapCompartment.current.reconfigure(wordWrap ? EditorView.lineWrapping : []),
         gutterCompartment.current.reconfigure(showLineNumbers ? lineNumbers() : []),
       ],
     });
-  }, [fontSize, wordWrap, showLineNumbers]);
+  }, [fontSize, tabSize, wordWrap, showLineNumbers]);
 
   useEffect(() => {
     const onFind = () => {

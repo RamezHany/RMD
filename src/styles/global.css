@@ -362,6 +362,56 @@ a:hover {
   color: #fff;
 }
 
+.caption-maximize-wrap {
+  position: relative;
+  display: flex;
+}
+
+.snap-flyout {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 60;
+  display: none;
+  width: 168px;
+  padding: 10px;
+  gap: 6px;
+  grid-template-columns: repeat(2, 1fr);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+
+.caption-maximize-wrap:hover .snap-flyout,
+.caption-maximize-wrap:focus-within .snap-flyout {
+  display: grid;
+}
+
+.snap-tile {
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: rgba(46, 124, 255, 0.12);
+  cursor: pointer;
+}
+
+.snap-tile:hover,
+.snap-tile:focus-visible {
+  border-color: #2e7cff;
+  background: rgba(46, 124, 255, 0.32);
+  outline: none;
+}
+
+.snap-tile--left,
+.snap-tile--right {
+  height: 52px;
+}
+
+.snap-tile--maximize {
+  grid-column: 1 / -1;
+}
+
 .mode-switcher {
   display: inline-flex;
   align-items: center;

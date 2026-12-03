@@ -737,6 +737,31 @@ export async function listenForLaunchTargets(
   });
 }
 
+export type SnapZone =
+  | "left"
+  | "right"
+  | "top-left"
+  | "top-right"
+  | "bottom-left"
+  | "bottom-right"
+  | "maximize";
+
+/** Snap Layouts replacement for the frameless title bar (no native HTMAXBUTTON). */
+export async function snapWindow(zone: SnapZone): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("snap_window", { zone });
+}
+
+export async function isWindowMaximized(): Promise<boolean> {
+  if (!isTauriRuntime()) return false;
+  return getCurrentWindow().isMaximized();
+}
+
+export async function listenForWindowResize(onResize: () => void): Promise<() => void> {
+  if (!isTauriRuntime()) return () => undefined;
+  return getCurrentWindow().onResized(() => onResize());
+}
+
 export async function performWindowAction(action: "minimize" | "maximize" | "close"): Promise<void> {
   if (!isTauriRuntime()) {
     return;

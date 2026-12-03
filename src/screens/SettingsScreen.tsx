@@ -210,6 +210,23 @@ export function SettingsScreen() {
               ))}
             </div>
 
+            <div className="settings-group-label">TAB SIZE</div>
+            <div className="rh-segment" role="group" aria-label="Tab size" style={{ width: 240 }}>
+              {[2, 4, 8].map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  className={`rh-segment-btn ${
+                    settings.tabSize === size ? "rh-segment-btn--active" : ""
+                  }`}
+                  aria-pressed={settings.tabSize === size}
+                  onClick={() => updateSettings({ tabSize: size })}
+                >
+                  {size} spaces
+                </button>
+              ))}
+            </div>
+
             <div className="settings-group-label">OPTIONS</div>
             <div className="settings-toggle-stack">
               <div className="settings-toggle-row">
