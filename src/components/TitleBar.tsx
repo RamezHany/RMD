@@ -90,18 +90,21 @@ export function TitleBar() {
             <button
               type="button"
               className="traffic-dot traffic-dot--close"
+              aria-label="Close"
               title="Close"
               onClick={() => performWindowAction("close")}
             />
             <button
               type="button"
               className="traffic-dot traffic-dot--minimize"
+              aria-label="Minimize"
               title="Minimize"
               onClick={() => performWindowAction("minimize")}
             />
             <button
               type="button"
               className="traffic-dot traffic-dot--maximize"
+              aria-label="Maximize"
               title="Maximize"
               onClick={() => performWindowAction("maximize")}
             />
@@ -304,6 +307,7 @@ export function TitleBar() {
                 key={m.id}
                 type="button"
                 className={`mode-btn ${editorMode === m.id ? "mode-btn--active" : ""}`}
+                aria-pressed={editorMode === m.id}
                 onClick={() => setEditorMode(m.id)}
               >
                 {m.label}
@@ -362,6 +366,7 @@ export function TitleBar() {
                 <button
                   type="button"
                   className="icon-action-btn"
+                  aria-label={`Quick Look (${settings.shortcuts.quickLook} on selected file)`}
                   title={`Quick Look (${settings.shortcuts.quickLook} on selected file)`}
                   onClick={() => openQuickLook()}
                 >
@@ -373,6 +378,7 @@ export function TitleBar() {
                 <button
                   type="button"
                   className="icon-action-btn"
+                  aria-label="Settings"
                   title="Settings"
                   onClick={() => openSettingsAt("general")}
                 >
@@ -398,6 +404,7 @@ export function TitleBar() {
             <button
               type="button"
               className="caption-btn"
+              aria-label="Minimize"
               title="Minimize"
               onClick={() => performWindowAction("minimize")}
             >
@@ -406,6 +413,7 @@ export function TitleBar() {
             <button
               type="button"
               className="caption-btn"
+              aria-label="Maximize"
               title="Maximize"
               onClick={() => performWindowAction("maximize")}
             >
@@ -414,6 +422,7 @@ export function TitleBar() {
             <button
               type="button"
               className="caption-btn caption-btn--close"
+              aria-label="Close"
               title="Close"
               onClick={() => performWindowAction("close")}
             >
