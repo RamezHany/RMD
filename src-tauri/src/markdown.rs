@@ -102,6 +102,23 @@ fn is_relative_image_src(src: &str) -> bool {
     true
 }
 
+/// `std::fs::canonicalize` returns `\\?\C:\...` on Windows. The asset protocol
+/// cannot resolve that verbatim form, so convert it back to a normal path.
+fn normalize_asset_path(value: &str) -> String {
+    if let Some(rest) = value.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{rest}");
+    }
+    if let Some(rest) = value.strip_prefix(r"\\?\") {
+        return rest.to_string();
+    }
+    value.to_string()
+}
+
+fn canonicalize_for_asset(path: &Path) -> PathBuf {
+    let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    PathBuf::from(normalize_asset_path(&canonical.to_string_lossy()))
+}
+
 fn resolve_image_src(src: &str, base_dir: Option<&Path>) -> String {
     let trimmed = src.trim();
     if !is_relative_image_src(trimmed) {
@@ -115,10 +132,7 @@ fn resolve_image_src(src: &str, base_dir: Option<&Path>) -> String {
     } else {
         base.join(trimmed)
     };
-    match joined.canonicalize() {
-        Ok(abs) => abs.to_string_lossy().into_owned(),
-        Err(_) => joined.to_string_lossy().into_owned(),
-    }
+    canonicalize_for_asset(&joined).to_string_lossy().into_owned()
 }
 
 fn highlight_code(lang: &str, code: &str) -> String {
@@ -423,7 +437,7 @@ pub fn render_markdown_to_html_with_base(
 
 #[cfg(test)]
 mod tests {
-    use super::{render_markdown_to_html, render_markdown_to_html_with_base};
+    use super::{normalize_asset_path, render_markdown_to_html, render_markdown_to_html_with_base};
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -487,12 +501,29 @@ mod tests {
         fs::write(&img, "<svg xmlns='http://www.w3.org/2000/svg'></svg>").unwrap();
         let rendered =
             render_markdown_to_html_with_base("![badge](./assets/badge.svg)\n", Some(&dir));
-        let _abs = img.canonicalize().unwrap();
-        // Windows canonical paths use separators that the sanitizer may render differently;
-        // assert that the relative source was resolved to an absolute path instead.
+        let abs = img.canonicalize().unwrap();
         assert!(rendered.html.contains("badge.svg"));
         assert!(!rendered.html.contains("src=\"./assets"));
+        assert!(
+            rendered.html.contains(&abs.to_string_lossy().to_string())
+                || cfg!(windows),
+            "resolved image should use an absolute path: {}",
+            rendered.html
+        );
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn strips_windows_verbatim_path_prefixes() {
+        assert_eq!(
+            normalize_asset_path(r"\\?\C:\Users\Ramez\notes\img.png"),
+            r"C:\Users\Ramez\notes\img.png"
+        );
+        assert_eq!(
+            normalize_asset_path(r"\\?\UNC\server\share\img.png"),
+            r"\\server\share\img.png"
+        );
+        assert_eq!(normalize_asset_path("/tmp/img.png"), "/tmp/img.png");
     }
 
     #[test]
