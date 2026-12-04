@@ -1103,12 +1103,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const openQuickLook = useCallback(
     (file?: WorkspaceFileNode) => {
+      const openInApp = (tab: OpenDocumentTab) => {
+        setQuickLookFile(tab);
+      };
+
       if (file && !file.isDir) {
-        if (!file.path.startsWith("sample://") && !file.path.startsWith("untitled://")) {
-          void showQuickLookWindow(file.path, file.content);
-          return;
-        }
-        setQuickLookFile({
+        const tab: OpenDocumentTab = {
           id: file.id,
           name: file.name,
           path: file.path,
@@ -1117,7 +1117,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           savedContent: file.content ?? "",
           updatedAgo: file.updatedAgo ?? "2 h ago",
           readOnly: false,
-        });
+        };
+        if (!file.path.startsWith("sample://") && !file.path.startsWith("untitled://")) {
+          void showQuickLookWindow(file.path, file.content).catch(() => openInApp(tab));
+          return;
+        }
+        openInApp(tab);
         return;
       }
       if (activeTab) {
@@ -1125,10 +1130,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           !activeTab.path.startsWith("sample://") &&
           !activeTab.path.startsWith("untitled://")
         ) {
-          void showQuickLookWindow(activeTab.path, activeTab.content);
+          void showQuickLookWindow(activeTab.path, activeTab.content).catch(() =>
+            openInApp(activeTab)
+          );
           return;
         }
-        setQuickLookFile(activeTab);
+        openInApp(activeTab);
       }
     },
     [activeTab]
