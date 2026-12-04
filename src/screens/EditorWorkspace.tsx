@@ -5,6 +5,7 @@ import { CodeEditor, CodeEditorHandle } from "../components/CodeEditor";
 import { FileConflictBanner } from "../components/FileConflictBanner";
 import { MarkdownPreview, MarkdownPreviewHandle } from "../components/MarkdownPreview";
 import { Sidebar } from "../components/Sidebar";
+import { SidebarOpenTab } from "../components/SidebarOpenTab";
 import { WriteModeEditor } from "../components/WriteModeEditor";
 
 export function EditorWorkspace() {
@@ -38,7 +39,9 @@ export function EditorWorkspace() {
 
   const sidebar = settings.sidebarOpen ? (
     <Sidebar onSelectHeading={handleSelectHeading} />
-  ) : null;
+  ) : (
+    <SidebarOpenTab />
+  );
 
   const startResize = () => {
     setDraggingSplit(true);
