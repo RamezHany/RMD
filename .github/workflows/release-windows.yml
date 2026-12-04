@@ -69,7 +69,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
-          name: RMD ${{ inputs.tag || github.ref_name }}
+          name: RMD ${{ inputs.tag || github.ref_name }} beta
+          prerelease: true
           files: ${{ steps.installer.outputs.path }}
           generate_release_notes: true
           fail_on_unmatched_files: true
@@ -144,7 +145,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
-          name: RMD ${{ inputs.tag || github.ref_name }}
+          name: RMD ${{ inputs.tag || github.ref_name }} beta
+          prerelease: true
           files: |
             ${{ steps.packages.outputs.deb }}
             ${{ steps.packages.outputs.appimage }}
