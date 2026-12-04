@@ -144,7 +144,9 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
   const handleOpenInEditor = () => {
     if (!activeFile) return;
     if (standalone) {
-      void promoteQuickLookToEditor(activeFile.path);
+      void promoteQuickLookToEditor(activeFile.path).catch((error) => {
+        setLoadError(errorMessage(error));
+      });
       return;
     }
     openWorkspaceFile({

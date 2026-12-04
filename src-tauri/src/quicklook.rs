@@ -3,7 +3,10 @@ use serde::Serialize;
 use std::fs;
 use std::path::Path;
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
+};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct QuickLookDocument {
@@ -46,6 +49,25 @@ fn document_from_disk(path: &str) -> Result<QuickLookDocument, String> {
     Ok(document_from_content(path, content))
 }
 
+fn restore_main_window(app: &AppHandle) {
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.show();
+        let _ = main.unminimize();
+        let _ = main.set_focus();
+    }
+}
+
+/// When Quick Look is destroyed, bring the editor back so the app never exits
+/// with only a hidden main window left (Windows treats that as "RMD closed").
+fn attach_quick_look_lifecycle(app: &AppHandle, window: &WebviewWindow) {
+    let app_handle = app.clone();
+    window.on_window_event(move |event| {
+        if let WindowEvent::Destroyed = event {
+            restore_main_window(&app_handle);
+        }
+    });
+}
+
 pub fn open_quick_look_window(
     app: &AppHandle,
     path: &str,
@@ -68,16 +90,20 @@ pub fn open_quick_look_window(
             let _ = existing.set_focus();
             existing
         }
-        None => WebviewWindowBuilder::new(app, "quicklook", url)
-            .title("Quick Look")
-            .inner_size(880.0, 620.0)
-            .resizable(true)
-            .decorations(false)
-            .always_on_top(true)
-            .center()
-            .visible(true)
-            .build()
-            .map_err(|err| format!("Could not open Quick Look window: {err}"))?,
+        None => {
+            let created = WebviewWindowBuilder::new(app, "quicklook", url)
+                .title("Quick Look")
+                .inner_size(880.0, 620.0)
+                .resizable(true)
+                .decorations(false)
+                .always_on_top(true)
+                .center()
+                .visible(true)
+                .build()
+                .map_err(|err| format!("Could not open Quick Look window: {err}"))?;
+            attach_quick_look_lifecycle(app, &created);
+            created
+        }
     };
 
     let _ = window.set_focus();
@@ -108,6 +134,9 @@ pub fn quick_look_document(state: State<'_, QuickLookState>) -> Option<QuickLook
 
 #[tauri::command]
 pub fn close_quick_look(app: AppHandle) -> Result<(), String> {
+    // Restore the editor before closing Quick Look so Windows never sees a
+    // process with only a destroyed/hidden window and then exits.
+    restore_main_window(&app);
     if let Some(window) = app.get_webview_window("quicklook") {
         let _ = window.close();
     }
@@ -116,22 +145,22 @@ pub fn close_quick_look(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub fn promote_quick_look_to_editor(app: AppHandle, path: String) -> Result<(), String> {
-    if let Some(main) = app.get_webview_window("main") {
-        let _ = main.show();
-        let _ = main.unminimize();
-        let _ = main.set_focus();
-        let _ = app.emit(
-            "rmd://open-launch-target",
-            LaunchTarget {
-                kind: LaunchKind::File,
-                path: Some(path),
-                exists: true,
-                error: None,
-                quick_look: false,
-            },
-        );
+    restore_main_window(&app);
+    app.emit(
+        "rmd://open-launch-target",
+        LaunchTarget {
+            kind: LaunchKind::File,
+            path: Some(path),
+            exists: true,
+            error: None,
+            quick_look: false,
+        },
+    )
+    .map_err(|err| format!("Could not open file in editor: {err}"))?;
+    if let Some(window) = app.get_webview_window("quicklook") {
+        let _ = window.close();
     }
-    close_quick_look(app)
+    Ok(())
 }
 
 /// Best-effort Windows Explorer selection probe for `.md` files.
@@ -205,9 +234,16 @@ foreach ($window in $shell.Windows()) {
 pub fn maybe_open_from_launch(app: &AppHandle, target: &LaunchTarget) {
     if target.kind == LaunchKind::QuickLook && target.exists {
         if let Some(path) = target.path.as_deref() {
-            let _ = open_quick_look_window(app, path, None);
-            if let Some(main) = app.get_webview_window("main") {
-                let _ = main.hide();
+            match open_quick_look_window(app, path, None) {
+                Ok(()) => {
+                    if let Some(main) = app.get_webview_window("main") {
+                        let _ = main.hide();
+                    }
+                }
+                Err(_) => {
+                    // Keep the main editor visible when Quick Look cannot open.
+                    restore_main_window(app);
+                }
             }
         }
     }
