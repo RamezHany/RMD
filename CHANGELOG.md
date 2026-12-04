@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.2.4 — 2026-12-04
+
+Beta follow-up after v0.2.3: five small Windows UX fixes.
+
+### Added
+- Loading indicator while file content is opening (#125)
+- Edge arrow to reopen the sidebar when it is closed (#126)
+
+### Changed
+- Snap Layouts flyout dismisses when the pointer leaves the maximize control (#127)
+
+### Fixed
+- Title-bar Quick Look icon is clickable again (#128)
+- Closing Quick Look no longer leaves the main window looking crashed (#129)
+
+### Guarantees
+- No AI features, no runtime network calls, no design changes beyond the issues listed above
+- GitHub releases stay marked as beta prereleases
+- Code signing / SmartScreen Unknown publisher remains an owner decision (#75)
+
 ## v0.2.3 — 2026-12-04
 
 Windows QA follow-up plus the first published Linux install packages.

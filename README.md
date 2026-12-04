@@ -10,7 +10,7 @@
 
 RMD is a fast, lightweight Markdown editor and viewer for people who just want to *look* at a `.md` file — rendered properly, GitHub-faithful — and edit it when they need to, without opening a heavy editor or uploading it somewhere.
 
-> ✅ **Latest release: [v0.2.3](https://github.com/RamezHany/RMD/releases/tag/v0.2.3)** — Windows bugfixes (sidebar close, About links, Quick Look Ctrl+Space, mode-switch lag, autosave) plus Linux `.deb` and AppImage packages. See [CHANGELOG.md](CHANGELOG.md).
+> ✅ **Latest release: [v0.2.4 beta](https://github.com/RamezHany/RMD/releases/tag/v0.2.4)** — content loader, sidebar edge reopen arrow, Snap Layouts dismiss, clickable Quick Look icon, and Quick Look close recovery. See [CHANGELOG.md](CHANGELOG.md).
 >
 > 🌐 **Website & docs: [ramezhany.github.io/RMD](https://ramezhany.github.io/RMD/)**
 >
@@ -18,8 +18,8 @@ RMD is a fast, lightweight Markdown editor and viewer for people who just want t
 
 ## Download
 
-- **Windows:** download `RMD_0.2.3_x64-setup.exe` from the [v0.2.3 release](https://github.com/RamezHany/RMD/releases/tag/v0.2.3) (or grab the newest from [Releases](https://github.com/RamezHany/RMD/releases)). The installer registers RMD as a `.md` / `.markdown` handler and lists it in Default apps and Open With, so double-clicking a Markdown file opens it in RMD. SmartScreen may still show Unknown publisher until code signing is purchased (#75).
-- **Linux:** download `RMD_0.2.3_amd64.deb` or `RMD_0.2.3_amd64.AppImage` from the same [v0.2.3 release](https://github.com/RamezHany/RMD/releases/tag/v0.2.3). Install the `.deb` with `sudo dpkg -i …`, or `chmod +x` the AppImage and run it. See [docs/linux-packaging.md](docs/linux-packaging.md).
+- **Windows:** download `RMD_0.2.4_x64-setup.exe` from the [v0.2.4 beta release](https://github.com/RamezHany/RMD/releases/tag/v0.2.4) (or grab the newest from [Releases](https://github.com/RamezHany/RMD/releases)). The installer registers RMD as a `.md` / `.markdown` handler and lists it in Default apps and Open With, so double-clicking a Markdown file opens it in RMD. SmartScreen may still show Unknown publisher until code signing is purchased (#75).
+- **Linux:** download `RMD_0.2.4_amd64.deb` or `RMD_0.2.4_amd64.AppImage` from the same [v0.2.4 beta release](https://github.com/RamezHany/RMD/releases/tag/v0.2.4). Install the `.deb` with `sudo dpkg -i …`, or `chmod +x` the AppImage and run it. See [docs/linux-packaging.md](docs/linux-packaging.md).
 - **macOS:** build from source for now (see [Build](#build)).
 
 ## The story
@@ -62,7 +62,7 @@ So I'm building it myself.
 - [x] **Phase 0** — Tauri scaffold; open a file from the terminal: `rmd file.md`
 - [x] **Phase 1** — Viewer: GitHub-style rendering, table of contents, light/dark themes
 - [x] **Phase 2** — Editor: split live preview, autosave → **v0.1.0 (editor & viewer — no AI)**
-- [x] **v0.2.x** — Windows installer + default `.md` handler (v0.2.0) · metadata, sidebar, Quick Look fixes, landing page & docs (v0.2.1) · QA-hardening, Windows integration, themes, print/export (v0.2.2) · Windows follow-up bugs + Linux packages (v0.2.3)
+- [x] **v0.2.x** — Windows installer + default `.md` handler (v0.2.0) · metadata, sidebar, Quick Look fixes, landing page & docs (v0.2.1) · QA-hardening, Windows integration, themes, print/export (v0.2.2) · Windows follow-up bugs + Linux packages (v0.2.3) · UX polish beta (v0.2.4)
 - [ ] **Phase 3** — *(post-v0.1)* Local model: section-level suggestions with a diff view
 - [ ] **Phase 4** — *(post-v0.1)* LoRA fine-tune + model evaluation
 
