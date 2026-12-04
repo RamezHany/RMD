@@ -5,6 +5,7 @@ import { HeadingItem } from "../lib/bridge";
 import { createWriteEditorExtensions, getEditorMarkdown } from "../lib/writeEditor/extensions";
 import { useAppState } from "../state/appStore";
 import { Sidebar } from "./Sidebar";
+import { SidebarOpenTab } from "./SidebarOpenTab";
 
 interface WriteModeEditorProps {
   onSelectHeading: (heading: HeadingItem) => void;
@@ -331,7 +332,11 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
       </div>
 
       <div className="editor-main">
-        {settings.sidebarOpen && <Sidebar onSelectHeading={onSelectHeading} />}
+        {settings.sidebarOpen ? (
+          <Sidebar onSelectHeading={onSelectHeading} />
+        ) : (
+          <SidebarOpenTab />
+        )}
         <div className="write-canvas">
           <div className="write-sheet" style={{ transform: `scale(${zoomScale})` }}>
             <div className="write-sheet-meta">
