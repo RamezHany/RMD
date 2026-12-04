@@ -1,4 +1,10 @@
-# RMD
+<p align="center">
+  <img src="assets/banner.svg" width="100%" alt="RMD — Markdown, designed."/>
+</p>
+
+<p align="center">
+  <a href="https://github.com/sponsors/RamezHany"><img src="https://img.shields.io/badge/Sponsor-My%20open%20source-%23EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors"/></a>
+</p>
 
 **A Markdown editor & viewer with taste — built for READMEs.**
 
