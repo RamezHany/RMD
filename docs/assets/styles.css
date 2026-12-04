@@ -135,6 +135,14 @@ img { max-width: 100%; display: block; }
   letter-spacing: -0.04em;
 }
 .hero h1 .accent { color: var(--accent-hover); }
+
+.hero-logo img {
+  display: block;
+  height: clamp(56px, 8vw, 88px);
+  width: auto;
+}
+.star-icon { flex: none; }
+
 .hero .pitch {
   margin: 22px 0 0;
   font-size: clamp(19px, 2.2vw, 24px);
