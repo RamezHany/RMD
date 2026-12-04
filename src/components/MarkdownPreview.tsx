@@ -7,6 +7,7 @@ import {
   type MouseEvent,
 } from "react";
 import { confirmOpenExternalUrl, openExternalUrl } from "../lib/bridge";
+import { LoadingIndicator } from "./LoadingIndicator";
 
 export interface MarkdownPreviewHandle {
   scrollToHeading: (id: string) => void;
@@ -23,11 +24,22 @@ interface MarkdownPreviewProps {
   renderedLines?: number;
   totalLines?: number;
   onShowMore?: () => void;
+  loading?: boolean;
 }
 
 export const MarkdownPreview = forwardRef<MarkdownPreviewHandle, MarkdownPreviewProps>(
   function MarkdownPreview(
-    { html, variant, metaLine, onScrollProgress, truncated, renderedLines, totalLines, onShowMore },
+    {
+      html,
+      variant,
+      metaLine,
+      onScrollProgress,
+      truncated,
+      renderedLines,
+      totalLines,
+      onShowMore,
+      loading = false,
+    },
     ref
   ) {
     const containerRef = useRef<HTMLDivElement>(null);
@@ -111,24 +123,33 @@ export const MarkdownPreview = forwardRef<MarkdownPreviewHandle, MarkdownPreview
       }
     };
 
+    const showLoader = loading && !html;
+
     return (
       <div
         ref={containerRef}
-        className={`markdown-paper markdown-paper--${variant}`}
+        className={`markdown-paper markdown-paper--${variant}${showLoader ? " markdown-paper--loading" : ""}`}
         onScroll={reportScroll}
         onClick={handleClick}
+        aria-busy={loading || undefined}
       >
-        <div dangerouslySetInnerHTML={{ __html: renderedWithMeta }} />
-        {truncated && (
-          <div className="preview-truncated-notice">
-            <span>
-              Preview shows the first {(renderedLines ?? 0).toLocaleString()} of{" "}
-              {(totalLines ?? 0).toLocaleString()} lines.
-            </span>
-            <button type="button" onClick={onShowMore}>
-              Show more
-            </button>
-          </div>
+        {showLoader ? (
+          <LoadingIndicator label="Rendering preview…" fill />
+        ) : (
+          <>
+            <div dangerouslySetInnerHTML={{ __html: renderedWithMeta }} />
+            {truncated && (
+              <div className="preview-truncated-notice">
+                <span>
+                  Preview shows the first {(renderedLines ?? 0).toLocaleString()} of{" "}
+                  {(totalLines ?? 0).toLocaleString()} lines.
+                </span>
+                <button type="button" onClick={onShowMore}>
+                  Show more
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
     );

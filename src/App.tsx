@@ -18,6 +18,7 @@ import {
   printDocument,
 } from "./lib/bridge";
 import { ErrorScreen } from "./screens/ErrorScreen";
+import { LoadingIndicator } from "./components/LoadingIndicator";
 import { ShortcutAction, eventMatchesShortcut } from "./lib/shortcuts";
 
 class RmdErrorBoundary extends Component<
@@ -308,7 +309,11 @@ function RmdShell() {
   };
 
   if (!quickLookWindow.ready || !settingsReady) {
-    return <div className="app-shell" aria-busy="true" />;
+    return (
+      <div className="app-shell app-shell--loading" aria-busy="true">
+        <LoadingIndicator label="Starting RMD…" fill />
+      </div>
+    );
   }
 
   if (quickLookWindow.standalone) {

@@ -124,6 +124,7 @@ interface AppStateContextValue {
   previewTruncated: boolean;
   previewRenderedLines: number;
   previewTotalLines: number;
+  previewLoading: boolean;
   showMorePreview: () => void;
   quickLookFile: OpenDocumentTab | null;
   openQuickLook: (file?: WorkspaceFileNode) => void;
@@ -294,6 +295,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [previewTruncated, setPreviewTruncated] = useState(false);
   const [previewRenderedLines, setPreviewRenderedLines] = useState(0);
   const [previewTotalLines, setPreviewTotalLines] = useState(0);
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [quickLookFile, setQuickLookFile] = useState<OpenDocumentTab | null>(null);
 
   const activeTab = useMemo(
@@ -397,6 +399,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     // Debounce the Rust render so fast typing does not re-render a 1 MB document
     // on every keystroke. Large files get a longer pause than normal notes.
     const delay = content.length > 200_000 ? 250 : 60;
+    setPreviewLoading(true);
     const handle = window.setTimeout(() => {
       void renderMarkdown(content, activeTab?.path, previewLineLimit)
         .then((result) => {
@@ -413,6 +416,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         })
         .catch(() => {
           if (!cancelled) setRenderedHtml("");
+        })
+        .finally(() => {
+          if (!cancelled) setPreviewLoading(false);
         });
     }, delay);
     return () => {
@@ -1189,6 +1195,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     previewTruncated,
     previewRenderedLines,
     previewTotalLines,
+    previewLoading,
     showMorePreview,
     quickLookFile,
     openQuickLook,

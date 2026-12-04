@@ -11,6 +11,7 @@ import {
   renderMarkdown,
 } from "../lib/bridge";
 import { useAppState } from "../state/appStore";
+import { LoadingIndicator } from "../components/LoadingIndicator";
 import { MarkdownPreview } from "../components/MarkdownPreview";
 
 interface QuickLookModalProps {
@@ -54,6 +55,7 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
 
   const [viewMode, setViewMode] = useState<"read" | "code">("read");
   const [html, setHtml] = useState("");
+  const [htmlLoading, setHtmlLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [standaloneFile, setStandaloneFile] = useState<StandaloneFile | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -114,12 +116,17 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
   useEffect(() => {
     if (!activeFile) return;
     let cancelled = false;
+    setHtmlLoading(true);
+    setHtml("");
     renderMarkdown(activeFile.content, activeFile.path)
       .then((res) => {
         if (!cancelled) setHtml(res.html);
       })
       .catch((error) => {
         if (!cancelled) setLoadError(errorMessage(error));
+      })
+      .finally(() => {
+        if (!cancelled) setHtmlLoading(false);
       });
     return () => {
       cancelled = true;
@@ -195,6 +202,13 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
               </button>
             </div>
           </header>
+          <div className="quicklook-body">
+            {loadError ? (
+              <p className="app-loader__label">{loadError}</p>
+            ) : (
+              <LoadingIndicator label="Loading document…" fill />
+            )}
+          </div>
         </div>
       </div>
     );
@@ -248,7 +262,7 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
 
       <div className="quicklook-body">
         {viewMode === "read" ? (
-          <MarkdownPreview html={html} variant="quicklook" />
+          <MarkdownPreview html={html} variant="quicklook" loading={htmlLoading} />
         ) : (
           <pre className="quicklook-code-view">{activeFile.content}</pre>
         )}
