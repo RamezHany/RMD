@@ -148,7 +148,7 @@ export function TitleBar() {
   }, [activeTabId, tabs.length, screen]);
 
   return (
-    <header className={`titlebar ${useTrafficLights ? "" : "titlebar--win"}`} data-tauri-drag-region>
+    <header className={`titlebar ${useTrafficLights ? "" : "titlebar--win"}`}>
       <div className="titlebar-left" ref={menuRef}>
         {useTrafficLights && (
           <div className="traffic-lights">
@@ -417,6 +417,9 @@ export function TitleBar() {
         )}
       </div>
 
+      {/* Drag only this spacer so icon buttons keep receiving clicks on Windows. */}
+      <div className="titlebar-drag" data-tauri-drag-region aria-hidden="true" />
+
       <div className="titlebar-right">
         {showModeSwitcher && (
           <div className="mode-switcher" role="group" aria-label="Editor mode">
@@ -489,9 +492,22 @@ export function TitleBar() {
                 <button
                   type="button"
                   className="icon-action-btn"
-                  aria-label={`Quick Look (${settings.shortcuts.quickLook} on selected file)`}
-                  title={`Quick Look (${settings.shortcuts.quickLook} on selected file)`}
-                  onClick={() => openQuickLook()}
+                  aria-label={
+                    activeTab
+                      ? `Quick Look (${settings.shortcuts.quickLook})`
+                      : "Quick Look (open a file first)"
+                  }
+                  title={
+                    activeTab
+                      ? `Quick Look (${settings.shortcuts.quickLook})`
+                      : "Open a Markdown file first, then use Quick Look"
+                  }
+                  disabled={!activeTab}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (activeTab) openQuickLook();
+                  }}
                 >
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />

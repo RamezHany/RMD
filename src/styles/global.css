@@ -104,7 +104,13 @@ a:hover {
   align-items: center;
   gap: 12px;
   min-width: 0;
+  flex: 0 1 auto;
+}
+
+.titlebar-drag {
   flex: 1 1 auto;
+  align-self: stretch;
+  min-width: 12px;
 }
 
 .traffic-lights {
@@ -504,12 +510,31 @@ a:hover {
   background: transparent;
   border: 1px solid transparent;
   transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+  /* Keep title-bar icons clickable even if a parent uses app-region: drag. */
+  app-region: no-drag;
+  -webkit-app-region: no-drag;
 }
 
-.icon-action-btn:hover {
+.icon-action-btn:hover:not(:disabled) {
   background: var(--bg-raised);
   border-color: var(--border);
   color: var(--text-primary);
+}
+
+.icon-action-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.caption-btn,
+.mode-btn,
+.version-pill,
+.brand-button,
+.tab,
+.tab-scroll-btn,
+.tab-new-btn {
+  app-region: no-drag;
+  -webkit-app-region: no-drag;
 }
 
 .app-shell--loading {
