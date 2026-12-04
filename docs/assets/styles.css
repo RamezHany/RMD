@@ -142,6 +142,7 @@ img { max-width: 100%; display: block; }
   width: auto;
 }
 .star-icon { flex: none; }
+.hero-star { display: none; }
 
 .hero .pitch {
   margin: 22px 0 0;
@@ -333,6 +334,7 @@ section.block { padding: 76px 0; border-bottom: 1px solid var(--border); }
 @media (max-width: 620px) {
   .wrap { width: min(100% - 28px, var(--max)); }
   .brand-name, .site-header .btn { display: none; }
+  .hero-star { display: inline-flex; }
   .shot-grid, .feature-grid { grid-template-columns: 1fr; }
   .cta-row .btn { width: 100%; }
   .hero h1 { font-size: 46px; }
