@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { HeadingItem } from "../lib/bridge";
@@ -17,12 +18,50 @@ const ZOOM_OPTIONS = ["90%", "100%", "110%", "125%"];
 
 type MarkName = "bold" | "italic" | "underline" | "strike" | "code" | "link";
 
+function isExternalImageSrc(src: string): boolean {
+  return /^(https?:|data:|asset:|blob:|file:|mailto:|tel:)/i.test(src);
+}
+
+function isAbsoluteFsPath(src: string): boolean {
+  return src.startsWith("/") || /^[A-Za-z]:[\\/]/.test(src) || src.startsWith("\\\\");
+}
+
+function documentDir(path: string | undefined): string | null {
+  if (!path || path.startsWith("sample://") || path.startsWith("untitled://")) return null;
+  const unix = path.lastIndexOf("/");
+  const win = path.lastIndexOf("\\");
+  const idx = Math.max(unix, win);
+  if (idx <= 0) return null;
+  return path.slice(0, idx);
+}
+
+function joinFsPath(baseDir: string, relative: string): string {
+  const sep = baseDir.includes("\\") ? "\\" : "/";
+  const isUnc = baseDir.startsWith("\\\\");
+  const driveMatch = baseDir.match(/^[A-Za-z]:/);
+  const isAbsolute = baseDir.startsWith("/") || isUnc || !!driveMatch;
+  const root = isUnc ? "\\\\" : driveMatch ? `${driveMatch[0]}${sep}` : isAbsolute ? sep : "";
+  const baseWithoutRoot = driveMatch ? baseDir.slice(2) : isUnc ? baseDir.slice(2) : baseDir;
+  const stack = baseWithoutRoot.split(/[\\/]+/).filter(Boolean);
+  for (const part of relative.split(/[\\/]+/)) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (stack.length > 0) stack.pop();
+      continue;
+    }
+    stack.push(part);
+  }
+  return `${root}${stack.join(sep)}`;
+}
+
 export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
   const { activeTab, updateActiveContent, setCursor, settings } = useAppState();
   const applyingExternalRef = useRef(false);
   const lastEmittedRef = useRef<string>(activeTab?.content ?? "");
   const baselineSourceRef = useRef<string>(activeTab?.content ?? "");
   const baselineSerializedRef = useRef<string>(activeTab?.content ?? "");
+  const activePathRef = useRef<string | undefined>(activeTab?.path);
+  activePathRef.current = activeTab?.path;
 
   const [activeBlock, setActiveBlock] = useState("Heading 1");
   const [blockMenuOpen, setBlockMenuOpen] = useState(false);
@@ -46,6 +85,31 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
   const value = activeTab?.content ?? "";
   const docTitle = activeTab?.name.replace(/\.md$/i, "") ?? "README";
   const hasUnsavedEdits = !!activeTab && activeTab.content !== activeTab.savedContent;
+  const resolveImageSrc = useCallback((src: string): string => {
+    if (!src || isExternalImageSrc(src)) return src;
+    try {
+      if (isAbsoluteFsPath(src)) return convertFileSrc(src);
+      const baseDir = documentDir(activePathRef.current);
+      if (!baseDir) return src;
+      return convertFileSrc(joinFsPath(baseDir, src));
+    } catch {
+      return src;
+    }
+  }, []);
+  const rewriteRelativeImageSources = useCallback(
+    (root: Element | null | undefined) => {
+      if (!root) return;
+      for (const node of root.querySelectorAll("img[src]")) {
+        const raw = node.getAttribute("src");
+        if (!raw || isExternalImageSrc(raw)) continue;
+        const resolved = resolveImageSrc(raw);
+        if (resolved !== raw) {
+          node.setAttribute("src", resolved);
+        }
+      }
+    },
+    [resolveImageSrc]
+  );
 
   const refreshMarkState = useCallback((editorInstance: NonNullable<ReturnType<typeof useEditor>>) => {
     setMarkState({
@@ -103,6 +167,7 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
     },
     onTransaction: ({ editor: ed }) => {
       refreshMarkState(ed);
+      rewriteRelativeImageSources(ed.view.dom);
     },
   });
 
@@ -126,6 +191,11 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
       applyingExternalRef.current = false;
     });
   }, [editor, value, activeTab?.id]);
+
+  useEffect(() => {
+    if (!editor) return;
+    rewriteRelativeImageSources(editor.view.dom);
+  }, [editor, value, rewriteRelativeImageSources]);
 
   const toggleMark = (mark: MarkName) => {
     if (!editor) return;
