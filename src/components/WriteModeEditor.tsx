@@ -3,6 +3,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { HeadingItem } from "../lib/bridge";
 import { createWriteEditorExtensions, getEditorMarkdown } from "../lib/writeEditor/extensions";
+import { preferOriginalWhenRoundTripUnchanged } from "../lib/writeEditor/roundTripGuard";
 import { useAppState } from "../state/appStore";
 import { Sidebar } from "./Sidebar";
 import { SidebarOpenTab } from "./SidebarOpenTab";
@@ -20,6 +21,8 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
   const { activeTab, updateActiveContent, setCursor, settings } = useAppState();
   const applyingExternalRef = useRef(false);
   const lastEmittedRef = useRef<string>(activeTab?.content ?? "");
+  const baselineSourceRef = useRef<string>(activeTab?.content ?? "");
+  const baselineSerializedRef = useRef<string>(activeTab?.content ?? "");
 
   const [activeBlock, setActiveBlock] = useState("Heading 1");
   const [blockMenuOpen, setBlockMenuOpen] = useState(false);
@@ -79,8 +82,13 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
     onUpdate: ({ editor: ed }) => {
       if (applyingExternalRef.current) return;
       const markdown = getEditorMarkdown(ed as { storage: { markdown?: { getMarkdown?: () => string } } });
-      lastEmittedRef.current = markdown;
-      updateActiveContent(markdown);
+      const emitted = preferOriginalWhenRoundTripUnchanged(
+        markdown,
+        baselineSerializedRef.current,
+        baselineSourceRef.current
+      );
+      lastEmittedRef.current = emitted;
+      updateActiveContent(emitted);
       const { from } = ed.state.selection;
       const text = ed.state.doc.textBetween(0, from, "\n", "\n");
       const lines = text.split("\n");
@@ -103,11 +111,16 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
     if (value === lastEmittedRef.current) return;
     const current = getEditorMarkdown(editor as { storage: { markdown?: { getMarkdown?: () => string } } });
     if (current === value) {
+      baselineSourceRef.current = value;
+      baselineSerializedRef.current = current;
       lastEmittedRef.current = value;
       return;
     }
     applyingExternalRef.current = true;
     editor.commands.setContent(value);
+    const baselineSerialized = getEditorMarkdown(editor as { storage: { markdown?: { getMarkdown?: () => string } } });
+    baselineSourceRef.current = value;
+    baselineSerializedRef.current = baselineSerialized;
     lastEmittedRef.current = value;
     requestAnimationFrame(() => {
       applyingExternalRef.current = false;
