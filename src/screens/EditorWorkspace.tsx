@@ -20,6 +20,7 @@ export function EditorWorkspace() {
     previewTruncated,
     previewRenderedLines,
     previewTotalLines,
+    previewLoading,
     showMorePreview,
   } = useAppState();
 
@@ -143,6 +144,7 @@ export function EditorWorkspace() {
               renderedLines={previewRenderedLines}
               totalLines={previewTotalLines}
               onShowMore={showMorePreview}
+              loading={previewLoading}
             />
           </div>
         </div>

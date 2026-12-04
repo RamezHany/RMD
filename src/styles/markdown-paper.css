@@ -35,6 +35,13 @@
   line-height: 1.65;
 }
 
+.markdown-paper--loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--paper-border);
+}
+
 .preview-truncated-notice {
   display: flex;
   align-items: center;
