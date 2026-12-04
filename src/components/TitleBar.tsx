@@ -60,8 +60,33 @@ export function TitleBar() {
   const tabsRef = useRef<HTMLDivElement>(null);
   const [tabScroll, setTabScroll] = useState({ start: true, end: true });
   const [maximized, setMaximized] = useState(false);
+  const [snapFlyoutOpen, setSnapFlyoutOpen] = useState(false);
+  const snapLeaveTimer = useRef<number | null>(null);
   const platform = detectDesktopPlatform();
   const useTrafficLights = platform === "macos";
+
+  const openSnapFlyout = () => {
+    if (snapLeaveTimer.current != null) {
+      window.clearTimeout(snapLeaveTimer.current);
+      snapLeaveTimer.current = null;
+    }
+    setSnapFlyoutOpen(true);
+  };
+
+  const scheduleCloseSnapFlyout = () => {
+    if (snapLeaveTimer.current != null) window.clearTimeout(snapLeaveTimer.current);
+    // Short delay so the pointer can move from the maximize button into the flyout.
+    snapLeaveTimer.current = window.setTimeout(() => {
+      setSnapFlyoutOpen(false);
+      snapLeaveTimer.current = null;
+    }, 120);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (snapLeaveTimer.current != null) window.clearTimeout(snapLeaveTimer.current);
+    };
+  }, []);
 
   useEffect(() => {
     let disposed = false;
@@ -508,17 +533,24 @@ export function TitleBar() {
             >
               ─
             </button>
-            <div className="caption-maximize-wrap">
+            <div
+              className={`caption-maximize-wrap${snapFlyoutOpen ? " caption-maximize-wrap--flyout-open" : ""}`}
+              onMouseEnter={platform === "windows" ? openSnapFlyout : undefined}
+              onMouseLeave={platform === "windows" ? scheduleCloseSnapFlyout : undefined}
+            >
               <button
                 type="button"
                 className="caption-btn"
                 aria-label={maximized ? "Restore down" : "Maximize"}
                 title={maximized ? "Restore down" : "Maximize"}
-                onClick={() => performWindowAction("maximize")}
+                onClick={() => {
+                  setSnapFlyoutOpen(false);
+                  void performWindowAction("maximize");
+                }}
               >
                 {maximized ? "❐" : "□"}
               </button>
-              {platform === "windows" && (
+              {platform === "windows" && snapFlyoutOpen && (
                 <div className="snap-flyout" role="group" aria-label="Snap layouts">
                   {SNAP_ZONES.map(({ zone, label }) => (
                     <button
@@ -527,7 +559,10 @@ export function TitleBar() {
                       className={`snap-tile snap-tile--${zone}`}
                       aria-label={label}
                       title={label}
-                      onClick={() => void snapWindow(zone)}
+                      onClick={() => {
+                        setSnapFlyoutOpen(false);
+                        void snapWindow(zone);
+                      }}
                     />
                   ))}
                 </div>
