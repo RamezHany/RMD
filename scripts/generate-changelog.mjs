@@ -90,7 +90,7 @@ const page = `<!doctype html>
 <body>
   <header class="site-header">
     <div class="wrap">
-      <a class="brand" href="../index.html"><img class="brand-mark" src="../assets/rmd-mark.svg" alt="" /><span class="brand-name">RMD</span></a>
+      <a class="brand" href="../index.html" aria-label="RMD"><img class="brand-mark" src="../assets/rmd-mark.svg" alt="" /></a>
       <nav class="site-nav" aria-label="Main navigation">
         <a href="../index.html#features">Features</a>
         <a href="../docs/">Docs</a>
