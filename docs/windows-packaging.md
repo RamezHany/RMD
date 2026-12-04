@@ -49,6 +49,13 @@ and document measured installer/binary sizes in the GitHub Release notes.
    confirm no second window appears and the new file opens as a tab in the existing window.
 5. Uninstall RMD and confirm Explorer no longer associates `.md`/`.markdown` with it.
 
+## SmartScreen / code signing (#75, #112)
+The published NSIS installer is **not Authenticode-signed**. Windows Defender SmartScreen
+therefore shows **Unknown publisher** until an owner-purchased certificate (for example Azure
+Trusted Signing or an OV/EV code-signing cert) is wired into Tauri
+(`certificateThumbprint` / timestamp server). **Do not buy a certificate in an agent loop** —
+that stays an owner decision on #75. Users can continue with **More info → Run anyway**.
+
 ## Verification status
 `npm run tauri build` for Windows was not executed on the Linux packaging agent. Run on a
 Windows runner / machine before cutting the public installer artifacts.

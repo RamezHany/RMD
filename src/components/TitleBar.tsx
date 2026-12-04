@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import rmdMarkUrl from "../assets/rmd-mark.svg";
 import {
   SnapZone,
@@ -401,7 +401,7 @@ export function TitleBar() {
                 type="button"
                 className={`mode-btn ${editorMode === m.id ? "mode-btn--active" : ""}`}
                 aria-pressed={editorMode === m.id}
-                onClick={() => setEditorMode(m.id)}
+                onClick={() => startTransition(() => setEditorMode(m.id))}
               >
                 {m.label}
               </button>
@@ -447,8 +447,13 @@ export function TitleBar() {
                 <button
                   type="button"
                   className="icon-action-btn"
-                  title="Toggle sidebar (Ctrl+B)"
-                  aria-label="Toggle sidebar"
+                  title={
+                    settings.sidebarOpen
+                      ? "Close sidebar (Ctrl+B)"
+                      : "Open sidebar (Ctrl+B)"
+                  }
+                  aria-label={settings.sidebarOpen ? "Close sidebar" : "Open sidebar"}
+                  aria-pressed={settings.sidebarOpen}
                   onClick={toggleSidebar}
                 >
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

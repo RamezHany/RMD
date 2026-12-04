@@ -109,8 +109,8 @@ export function WelcomeScreen() {
 
       <div className="welcome-pills">
         <span className="welcome-pill">GitHub-faithful preview</span>
-        <span className="welcome-pill">WYSIWYG + code editor</span>
-        <span className="welcome-pill">Rust · Tauri · ~10 MB</span>
+        <span className="welcome-pill">Code, Write, Split, and Read</span>
+        <span className="welcome-pill">Private · offline · local files only</span>
       </div>
     </div>
   );

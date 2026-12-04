@@ -193,14 +193,13 @@ function RmdShell() {
           return;
         }
 
-        // Don't steal plain Space / printable chords while typing in fields or
-        // in the CodeMirror editor, including the Quick Look binding. Only
-        // chorded shortcuts (Ctrl/Meta/Alt) may fire there.
+        // Don't steal printable chords while typing in fields or the editor.
+        // Only chorded shortcuts (Ctrl/Meta/Alt) may fire there.
         const chorded = /ctrl|meta|alt/i.test(chord);
         if (!chorded && typingInField) {
           continue;
         }
-        // Sidebar file rows handle Quick Look Space themselves.
+        // Sidebar file rows handle Quick Look themselves.
         if (action === "quickLook" && target?.closest?.(".file-row")) {
           continue;
         }

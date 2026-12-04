@@ -68,59 +68,30 @@ export function EditorWorkspace() {
 
   const minutesRead = Math.max(1, Math.ceil(wordCount / 200));
   const docName = activeTab?.name.replace(/\.md$/i, "") ?? "README";
-
-  if (editorMode === "read") {
-    return (
-      <div className="editor-workspace">
-        <FileConflictBanner />
-        <div className="editor-main">
-          {sidebar}
-          <div className="read-canvas">
-            <MarkdownPreview
-              ref={previewRef}
-              html={renderedHtml}
-              variant="read"
-              metaLine={[docName, `${minutesRead} min read`, "Updated today"]}
-              onScrollProgress={setReadingProgress}
-              truncated={previewTruncated}
-              renderedLines={previewRenderedLines}
-              totalLines={previewTotalLines}
-              onShowMore={showMorePreview}
-            />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (editorMode === "code") {
-    return (
-      <div className="editor-workspace">
-        <FileConflictBanner />
-        <div className="editor-main">
-          {sidebar}
-          <CodeEditor
-            ref={codeEditorRef}
-            value={activeTab?.content ?? ""}
-            fontSize={settings.editorFontSize}
-            tabSize={settings.tabSize}
-            wordWrap={settings.wordWrap}
-            showLineNumbers={settings.lineNumbers}
-            onChange={updateActiveContent}
-            onCursorChange={setCursor}
-          />
-        </div>
-      </div>
-    );
-  }
+  const showCode = editorMode === "code" || editorMode === "split";
+  const showPreview = editorMode === "split" || editorMode === "read";
+  const isRead = editorMode === "read";
+  const isSplit = editorMode === "split";
 
   return (
     <div className="editor-workspace">
       <FileConflictBanner />
       <div className="editor-main">
         {sidebar}
-        <div className="split-container" ref={splitContainerRef}>
-          <div className="split-editor-pane" style={{ width: `${splitRatio * 100}%` }}>
+        <div
+          className={isRead ? "read-canvas" : "split-container"}
+          ref={splitContainerRef}
+          style={isRead ? undefined : { display: "flex" }}
+        >
+          <div
+            className={isSplit ? "split-editor-pane" : undefined}
+            style={{
+              display: showCode ? undefined : "none",
+              width: isSplit ? `${splitRatio * 100}%` : isRead ? undefined : "100%",
+              minWidth: 0,
+              flex: isSplit ? undefined : showCode && !isSplit ? 1 : undefined,
+            }}
+          >
             <CodeEditor
               ref={codeEditorRef}
               value={activeTab?.content ?? ""}
@@ -130,24 +101,44 @@ export function EditorWorkspace() {
               showLineNumbers={settings.lineNumbers}
               onChange={updateActiveContent}
               onCursorChange={setCursor}
-              onScroll={(ratio) => previewRef.current?.setScrollRatio(ratio)}
+              onScroll={
+                isSplit ? (ratio) => previewRef.current?.setScrollRatio(ratio) : undefined
+              }
             />
           </div>
+
+          {isSplit && (
+            <div
+              className={`split-resizer ${draggingSplit ? "split-resizer--dragging" : ""}`}
+              onMouseDown={startResize}
+              role="separator"
+              aria-orientation="vertical"
+            />
+          )}
+
           <div
-            className={`split-resizer ${draggingSplit ? "split-resizer--dragging" : ""}`}
-            onMouseDown={startResize}
-            role="separator"
-            aria-orientation="vertical"
-          />
-          <div className="split-preview-pane">
-            <div className="preview-header">
-              <span className="preview-header-label">PREVIEW</span>
-              <span className="preview-header-style">GitHub style</span>
-            </div>
+            className={isSplit ? "split-preview-pane" : undefined}
+            style={{
+              display: showPreview ? undefined : "none",
+              flex: showPreview && !isSplit ? 1 : undefined,
+              minWidth: 0,
+              minHeight: 0,
+            }}
+          >
+            {isSplit && (
+              <div className="preview-header">
+                <span className="preview-header-label">PREVIEW</span>
+                <span className="preview-header-style">GitHub style</span>
+              </div>
+            )}
             <MarkdownPreview
               ref={previewRef}
               html={renderedHtml}
-              variant="split"
+              variant={isRead ? "read" : "split"}
+              metaLine={
+                isRead ? [docName, `${minutesRead} min read`, "Updated today"] : undefined
+              }
+              onScrollProgress={isRead ? setReadingProgress : undefined}
               truncated={previewTruncated}
               renderedLines={previewRenderedLines}
               totalLines={previewTotalLines}

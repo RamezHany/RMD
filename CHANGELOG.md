@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.2.3 — 2026-12-04
+
+Windows QA follow-up plus the first published Linux install packages.
+
+### Added
+- Linux release packages: `.deb` and AppImage attached beside the Windows NSIS installer (#119)
+- Explicit sidebar close (X) control, with clearer open/close title-bar labeling (#117)
+
+### Changed
+- Quick Look default shortcut is now Ctrl+Space; plain Space migrates off the old default (#118)
+- About screen shows the logo mark and version pill only — no repeated RMD heading (#115)
+- Welcome pills drop programming jargon (stack names / WYSIWYG) (#113)
+- README and release docs cover Windows and Linux download assets
+
+### Fixed
+- About GitHub / Documentation / Report links open in the system browser (`opener:allow-default-urls`) (#116)
+- Read ↔ Split and tab switches no longer remount CodeMirror and the preview on every click (#114)
+- Autosave writes the latest dirty content, skips read-only tabs, and flushes on blur / hide (#39)
+
+### Guarantees
+- No AI features, no runtime network calls, no design changes beyond the issues listed above
+- Code signing / SmartScreen Unknown publisher remains an owner decision (#75, #112) — no certificate purchased in this release
+
 ## v0.2.2 — 2026-12-03
 
 QA-hardening release: all 31 issues from the Grok Build QA report on v0.2.0 are fixed, plus the release-process work in #99.
