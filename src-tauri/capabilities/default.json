@@ -20,6 +20,7 @@
     "dialog:allow-ask",
     "dialog:allow-message",
     "opener:allow-open-url",
+    "opener:allow-default-urls",
     "autostart:allow-enable",
     "autostart:allow-disable",
     "autostart:allow-is-enabled"

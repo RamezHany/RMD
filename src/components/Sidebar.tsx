@@ -1,5 +1,6 @@
 import { WorkspaceFileNode } from "../data/sampleWorkspace";
 import { HeadingItem } from "../lib/bridge";
+import { eventMatchesShortcut } from "../lib/shortcuts";
 import { useAppState } from "../state/appStore";
 
 interface SidebarProps {
@@ -22,10 +23,12 @@ export function Sidebar({ onSelectHeading }: SidebarProps) {
     readingProgress,
     wordCount,
     settings,
+    toggleSidebar,
   } = useAppState();
 
   const isReadMode = editorMode === "read";
   const minutesRead = Math.max(1, Math.ceil(wordCount / 200));
+  const quickLookChord = settings.shortcuts.quickLook || "Ctrl+Space";
 
   const renderTreeNodes = (nodes: WorkspaceFileNode[], nested = false) =>
     nodes.map((node) => {
@@ -55,11 +58,7 @@ export function Sidebar({ onSelectHeading }: SidebarProps) {
           }`}
           onClick={() => openWorkspaceFile(node)}
           onKeyDown={(e) => {
-            const ql = settings.shortcuts.quickLook || "Space";
-            const isQuickLook =
-              (ql.toLowerCase() === "space" && e.code === "Space") ||
-              e.key.toLowerCase() === ql.toLowerCase();
-            if (isQuickLook) {
+            if (eventMatchesShortcut(e.nativeEvent, quickLookChord)) {
               e.preventDefault();
               openQuickLook(node);
               return;
@@ -69,7 +68,7 @@ export function Sidebar({ onSelectHeading }: SidebarProps) {
               openWorkspaceFile(node);
             }
           }}
-          title={`Click or Enter to open · ${settings.shortcuts.quickLook || "Space"} for Quick Look`}
+          title={`Click or Enter to open · ${quickLookChord} for Quick Look`}
         >
           <span>{node.name}</span>
         </button>
@@ -78,20 +77,26 @@ export function Sidebar({ onSelectHeading }: SidebarProps) {
 
   return (
     <aside className={`sidebar ${isReadMode ? "sidebar--read" : ""}`}>
-      {!isReadMode && (
-        <>
-          <div className="sidebar-section-label">FILES</div>
-          <div className="file-tree">{renderTreeNodes(files)}</div>
-        </>
-      )}
-
-      <div
-        className={`sidebar-section-label ${
-          !isReadMode ? "sidebar-section-label--spaced" : ""
-        }`}
-      >
-        OUTLINE
+      <div className="sidebar-header">
+        <span className="sidebar-section-label sidebar-section-label--header">
+          {isReadMode ? "OUTLINE" : "FILES"}
+        </span>
+        <button
+          type="button"
+          className="sidebar-close-btn"
+          aria-label="Close sidebar"
+          title="Close sidebar (Ctrl+B)"
+          onClick={toggleSidebar}
+        >
+          ×
+        </button>
       </div>
+
+      {!isReadMode && <div className="file-tree">{renderTreeNodes(files)}</div>}
+
+      {!isReadMode && (
+        <div className="sidebar-section-label sidebar-section-label--spaced">OUTLINE</div>
+      )}
       <div className="toc-list">
         {headings.length === 0 ? (
           <div className="toc-item" style={{ color: "var(--text-faint)" }}>

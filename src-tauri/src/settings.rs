@@ -47,7 +47,7 @@ impl Default for AppSettings {
             user_name: "Ramez Hany".into(),
             workspace_folder: String::new(),
             default_view: "read".into(),
-            quick_look_shortcut: "Space".into(),
+            quick_look_shortcut: "Ctrl+Space".into(),
             set_default_app_for_md: true,
             run_in_background: true,
             launch_at_login: false,
@@ -119,7 +119,21 @@ fn normalize_settings(mut settings: AppSettings) -> AppSettings {
         settings.tab_size = 2;
     }
     if settings.quick_look_shortcut.trim().is_empty() {
-        settings.quick_look_shortcut = "Space".into();
+        settings.quick_look_shortcut = "Ctrl+Space".into();
+    }
+    // Migrate the old plain-Space default so typing Space never opens Quick Look.
+    if settings.quick_look_shortcut.trim().eq_ignore_ascii_case("space") {
+        settings.quick_look_shortcut = "Ctrl+Space".into();
+    }
+    if settings
+        .shortcuts
+        .get("quickLook")
+        .map(|v| v.trim().eq_ignore_ascii_case("space"))
+        .unwrap_or(false)
+    {
+        settings
+            .shortcuts
+            .insert("quickLook".into(), "Ctrl+Space".into());
     }
     settings.recent_files.truncate(8);
     settings

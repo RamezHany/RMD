@@ -46,7 +46,6 @@ export function AboutScreen() {
         <img src={rmdMarkUrl} alt="RMD" className="about-logo-lg" />
 
         <div className="about-title-row">
-          <h1 className="about-title">RMD</h1>
           <span className="about-version-pill">v{__RMD_VERSION__}</span>
         </div>
 

@@ -50,7 +50,7 @@ export const DEFAULT_SHORTCUTS: ShortcutMap = {
   modeWrite: "Ctrl+2",
   modeSplit: "Ctrl+3",
   modeRead: "Ctrl+4",
-  quickLook: "Space",
+  quickLook: "Ctrl+Space",
   toggleSidebar: "Ctrl+B",
   settings: "Ctrl+,",
   find: "Ctrl+F",

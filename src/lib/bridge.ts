@@ -326,7 +326,7 @@ export const DEFAULT_PERSISTED_SETTINGS: PersistedAppSettings = {
   userName: "Ramez Hany",
   workspaceFolder: "",
   defaultView: "read",
-  quickLookShortcut: "Space",
+  quickLookShortcut: "Ctrl+Space",
   setDefaultAppForMd: true,
   runInBackground: true,
   launchAtLogin: false,
@@ -361,11 +361,18 @@ function normalizePersistedSettings(raw: Partial<PersistedAppSettings> | null | 
   if (hasNonAscii(merged.quickLookShortcut)) {
     merged.quickLookShortcut = DEFAULT_SHORTCUTS.quickLook;
   }
+  // Migrate the old plain-Space default so typing Space never opens Quick Look.
+  if (merged.quickLookShortcut.trim().toLowerCase() === "space") {
+    merged.quickLookShortcut = DEFAULT_SHORTCUTS.quickLook;
+  }
   for (const [action, chord] of Object.entries(merged.shortcuts)) {
     if (hasNonAscii(chord)) {
       merged.shortcuts[action] =
         DEFAULT_SHORTCUTS[action as keyof typeof DEFAULT_SHORTCUTS] ?? DEFAULT_SHORTCUTS.quickLook;
     }
+  }
+  if ((merged.shortcuts.quickLook ?? "").trim().toLowerCase() === "space") {
+    merged.shortcuts.quickLook = DEFAULT_SHORTCUTS.quickLook;
   }
   return merged;
 }
@@ -470,10 +477,13 @@ export async function readMarkdownFile(path: string): Promise<OpenedFileResult> 
 }
 
 export async function saveMarkdownFile(path: string, content: string): Promise<void> {
-  if (isTauriRuntime() && !path.startsWith("sample://") && !path.startsWith("untitled://")) {
-    await invoke("write_file", { path, content });
-    return;
+  if (path.startsWith("sample://") || path.startsWith("untitled://")) {
+    throw new Error("This document has no disk path yet. Use Save As first.");
   }
+  if (!isTauriRuntime()) {
+    throw new Error("Saving requires the RMD desktop app.");
+  }
+  await invoke("write_file", { path, content });
 }
 
 export async function createMarkdownFile(path: string, content: string): Promise<OpenedFileResult> {

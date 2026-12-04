@@ -1,6 +1,6 @@
 [package]
 name = "rmd"
-version = "0.2.2"
+version = "0.2.3"
 description = "RMD — A Markdown editor & viewer with taste, built for READMEs."
 authors = ["Ramez Hany"]
 license = "Apache-2.0"

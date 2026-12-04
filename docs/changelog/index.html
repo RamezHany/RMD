@@ -33,6 +33,31 @@
 
   <main class="wrap docs-content changelog-page">
 <h1 id="changelog">Changelog</h1>
+<h2 id="v023-2026-12-04">v0.2.3 — 2026-12-04</h2>
+<p>Windows QA follow-up plus the first published Linux install packages.</p>
+<h3 id="added">Added</h3>
+<ul>
+<li>Linux release packages: <code>.deb</code> and AppImage attached beside the Windows NSIS installer (#119)</li>
+<li>Explicit sidebar close (X) control, with clearer open/close title-bar labeling (#117)</li>
+</ul>
+<h3 id="changed">Changed</h3>
+<ul>
+<li>Quick Look default shortcut is now Ctrl+Space; plain Space migrates off the old default (#118)</li>
+<li>About screen shows the logo mark and version pill only — no repeated RMD heading (#115)</li>
+<li>Welcome pills drop programming jargon (stack names / WYSIWYG) (#113)</li>
+<li>README and release docs cover Windows and Linux download assets</li>
+</ul>
+<h3 id="fixed">Fixed</h3>
+<ul>
+<li>About GitHub / Documentation / Report links open in the system browser (<code>opener:allow-default-urls</code>) (#116)</li>
+<li>Read ↔ Split and tab switches no longer remount CodeMirror and the preview on every click (#114)</li>
+<li>Autosave writes the latest dirty content, skips read-only tabs, and flushes on blur / hide (#39)</li>
+</ul>
+<h3 id="guarantees">Guarantees</h3>
+<ul>
+<li>No AI features, no runtime network calls, no design changes beyond the issues listed above</li>
+<li>Code signing / SmartScreen Unknown publisher remains an owner decision (#75, #112) — no certificate purchased in this release</li>
+</ul>
 <h2 id="v022-2026-12-03">v0.2.2 — 2026-12-03</h2>
 <p>QA-hardening release: all 31 issues from the Grok Build QA report on v0.2.0 are fixed, plus the release-process work in #99.</p>
 <h3 id="added">Added</h3>
@@ -64,7 +89,7 @@
 <li>No false &quot;removed or renamed on disk&quot; banner after RMD's own save, and conflicts stay with their tab (#58)</li>
 <li>Split preview follows editor scroll (#59); shortcut recordings use physical keys on Arabic layouts (#61)</li>
 <li>Clicked links open in the system browser only after explicit confirmation; no unexplained HTTPS calls (#62)</li>
-<li>Write mode keeps code highlighting and task items on one line (#42) and only says &quot;edited&quot; for real unsaved changes (#43)</li>
+<li>Write mode keeps code highlighting and task items on one line (#42), only says &quot;edited&quot; for real unsaved changes (#43), and preserves soft line breaks on save (#53)</li>
 <li>Reading progress reaches 100% on short documents (#44); the window fits inside the monitor work area (#46)</li>
 </ul>
 <h3 id="guarantees">Guarantees</h3>

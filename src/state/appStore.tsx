@@ -918,31 +918,87 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (activeTab.path.startsWith("sample://") || activeTab.path.startsWith("untitled://")) {
       return;
     }
+    if (activeTab.readOnly) return;
     if (!isDirtyTab(activeTab)) return;
 
+    const tabId = activeTab.id;
+    const path = activeTab.path;
     const handle = window.setTimeout(() => {
       void (async () => {
+        const latest = tabsRef.current.find((tab) => tab.id === tabId);
+        if (!latest || latest.readOnly || !isDirtyTab(latest)) return;
+        const contentToSave = latest.content;
         try {
-          await saveMarkdownFile(activeTab.path, activeTab.content);
+          await saveMarkdownFile(path, contentToSave);
           setTabs((prev) =>
             prev.map((tab) =>
-              tab.id === activeTab.id
-                ? { ...tab, savedContent: activeTab.content, updatedAgo: "just now" }
+              tab.id === tabId && tab.content === contentToSave
+                ? { ...tab, savedContent: contentToSave, updatedAgo: "just now" }
                 : tab
             )
           );
-          setConflictForTab(activeTab.id, null);
-          setSaveError((prev) => (prev?.tabId === activeTab.id ? null : prev));
+          setConflictForTab(tabId, null);
+          setSaveError((prev) => (prev?.tabId === tabId ? null : prev));
         } catch (error) {
           // Leave the tab dirty and surface the failure instead of swallowing it.
           const detail = error instanceof Error ? error.message : String(error);
-          setSaveError({ tabId: activeTab.id, message: detail });
+          setSaveError({ tabId, message: detail });
         }
       })();
     }, 800);
 
     return () => window.clearTimeout(handle);
-  }, [activeTab, settings.autosave]);
+  }, [
+    activeTab?.id,
+    activeTab?.path,
+    activeTab?.content,
+    activeTab?.savedContent,
+    activeTab?.readOnly,
+    settings.autosave,
+  ]);
+
+  useEffect(() => {
+    if (!settings.autosave) return;
+    const flushDirty = () => {
+      for (const tab of tabsRef.current) {
+        if (
+          tab.readOnly ||
+          tab.path.startsWith("sample://") ||
+          tab.path.startsWith("untitled://") ||
+          !isDirtyTab(tab)
+        ) {
+          continue;
+        }
+        void (async () => {
+          const contentToSave = tab.content;
+          try {
+            await saveMarkdownFile(tab.path, contentToSave);
+            setTabs((prev) =>
+              prev.map((item) =>
+                item.id === tab.id && item.content === contentToSave
+                  ? { ...item, savedContent: contentToSave, updatedAgo: "just now" }
+                  : item
+              )
+            );
+            setConflictForTab(tab.id, null);
+            setSaveError((prev) => (prev?.tabId === tab.id ? null : prev));
+          } catch (error) {
+            const detail = error instanceof Error ? error.message : String(error);
+            setSaveError({ tabId: tab.id, message: detail });
+          }
+        })();
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flushDirty();
+    };
+    window.addEventListener("blur", flushDirty);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("blur", flushDirty);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [settings.autosave]);
 
   const saveTabAs = useCallback(
     async (tabId: string): Promise<boolean> => {
