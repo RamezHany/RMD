@@ -65,7 +65,7 @@ function normalizePersistedSettings(raw: Partial<PersistedAppSettings> | null | 
   if (typeof merged.sidebarOpen !== "boolean") merged.sidebarOpen = true;
   // Bindings recorded by older builds on a non-Latin layout contain layout-specific
   // characters. Reset those to defaults; new recordings use physical key codes.
-  const hasNonAscii = (value: string) => /[^\x00-\x7F]/.test(value);
+  const hasNonAscii = (value: string) => /[\u0080-\uFFFF]/.test(value);
   if (hasNonAscii(merged.quickLookShortcut)) {
     merged.quickLookShortcut = DEFAULT_SHORTCUTS.quickLook;
   }
