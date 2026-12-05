@@ -434,7 +434,14 @@ pub fn render_markdown_to_html_with_base(
         .add_tag_attributes("blockquote", ["class"])
         .add_tag_attributes("span", ["class", "aria-hidden"])
         .add_tag_attributes("a", ["href", "title", "target"])
-        .add_tag_attributes("img", ["src", "alt", "title", "width", "height"]);
+        .add_tag_attributes("img", ["src", "alt", "title", "width", "height"])
+        // A resolved Windows path (C:\notes\img.png) is parsed as a URL whose
+        // scheme is a single drive letter. Without these, the sanitizer drops
+        // the image src on Windows and local images never render.
+        .add_url_schemes([
+            "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p",
+            "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
+        ]);
 
     let html_out = cleaner.clean(&raw_html).to_string();
     let word_count = source.split_whitespace().count();
