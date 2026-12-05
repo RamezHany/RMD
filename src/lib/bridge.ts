@@ -1,6 +1,7 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { withAutoDirection } from "./bidi";
 import { DEFAULT_SHORTCUTS } from "./shortcuts";
 import { ask, message, open, save } from "@tauri-apps/plugin-dialog";
 import paperCss from "../styles/markdown-paper.css?raw";
@@ -283,10 +284,11 @@ export async function renderMarkdown(
     });
     return {
       ...rendered,
-      html: rewriteLocalImageSources(rendered.html),
+      html: withAutoDirection(rewriteLocalImageSources(rendered.html)),
     };
   }
-  return renderMarkdownOfflineFallback(source);
+  const fallback = renderMarkdownOfflineFallback(source);
+  return { ...fallback, html: withAutoDirection(fallback.html) };
 }
 
 const MD_FILTERS = [{ name: "Markdown", extensions: ["md", "markdown"] }];

@@ -199,13 +199,26 @@
 .markdown-paper td {
   padding: 9px 4px;
   border-bottom: 1px solid var(--paper-border);
-  text-align: left;
+  text-align: start;
   font-size: 12.5px;
 }
 
 .markdown-paper th {
   font-weight: 600;
   color: var(--paper-muted);
+}
+
+/* Each block carries dir="auto"; make RTL blocks align to their natural end. */
+.markdown-paper p:dir(rtl),
+.markdown-paper h1:dir(rtl),
+.markdown-paper h2:dir(rtl),
+.markdown-paper h3:dir(rtl),
+.markdown-paper h4:dir(rtl),
+.markdown-paper h5:dir(rtl),
+.markdown-paper h6:dir(rtl),
+.markdown-paper li:dir(rtl),
+.markdown-paper blockquote:dir(rtl) {
+  text-align: right;
 }
 
 .markdown-paper th[data-align="left"],
