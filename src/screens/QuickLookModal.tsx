@@ -266,7 +266,14 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
         {viewMode === "read" ? (
           <MarkdownPreview html={html} variant="quicklook" loading={htmlLoading} />
         ) : (
-          <pre className="quicklook-code-view">{activeFile.content}</pre>
+          <pre className="quicklook-code-view">
+            {activeFile.content.split("\n").map((line, index) => (
+              <span key={index} dir="auto">
+                {index > 0 ? "\n" : ""}
+                {line}
+              </span>
+            ))}
+          </pre>
         )}
       </div>
 
