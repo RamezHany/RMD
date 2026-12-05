@@ -89,21 +89,32 @@ fn alert_class(kind: BlockQuoteKind) -> &'static str {
     }
 }
 
-fn is_relative_image_src(src: &str) -> bool {
+/// Zero-network image policy. This mirrors `sanitizeImageSrc` in the browser
+/// fallback (`src/lib/bridge.ts`): only local paths and inline `data:image/`
+/// payloads may be rendered. Remote URLs (including protocol-relative ones) and
+/// executable schemes are replaced with a local badge so a preview can never
+/// fetch untrusted content or act as a tracking pixel.
+fn is_blocked_image_src(src: &str) -> bool {
     let trimmed = src.trim();
-    if trimmed.is_empty() {
+    if trimmed.is_empty() || trimmed.starts_with("//") {
+        return true;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if lower.starts_with("data:") {
+        return !lower.starts_with("data:image/");
+    }
+    // Tauri's local protocols cannot make a network request.
+    if lower.starts_with("asset:") || lower.starts_with("blob:") {
         return false;
     }
-    if trimmed.starts_with("http://")
-        || trimmed.starts_with("https://")
-        || trimmed.starts_with("data:")
-        || trimmed.starts_with("asset:")
-        || trimmed.starts_with("blob:")
-        || trimmed.starts_with("file:")
-    {
-        return false;
+    if let Some((scheme, _)) = lower.split_once(':') {
+        // `C:\…` is a Windows drive path, not a URL scheme.
+        if scheme.len() == 1 && scheme.bytes().all(|b| b.is_ascii_lowercase()) {
+            return false;
+        }
+        return true;
     }
-    true
+    false
 }
 
 /// `std::fs::canonicalize` returns `\\?\C:\...` on Windows. The asset protocol
@@ -123,20 +134,27 @@ fn canonicalize_for_asset(path: &Path) -> PathBuf {
     PathBuf::from(normalize_asset_path(&canonical.to_string_lossy()))
 }
 
-fn resolve_image_src(src: &str, base_dir: Option<&Path>) -> String {
+/// Resolve a local image source to an absolute path for Tauri's asset protocol.
+/// Returns `None` when the source is remote or unsafe and must not be rendered.
+fn resolve_image_src(src: &str, base_dir: Option<&Path>) -> Option<String> {
     let trimmed = src.trim();
-    if !is_relative_image_src(trimmed) {
-        return trimmed.to_string();
+    if is_blocked_image_src(trimmed) {
+        return None;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    // Inline images and local protocols need no filesystem resolution.
+    if lower.starts_with("data:image/") || lower.starts_with("asset:") || lower.starts_with("blob:") {
+        return Some(trimmed.to_string());
     }
     let Some(base) = base_dir else {
-        return trimmed.to_string();
+        return Some(trimmed.to_string());
     };
     let joined = if Path::new(trimmed).is_absolute() {
         PathBuf::from(trimmed)
     } else {
         base.join(trimmed)
     };
-    canonicalize_for_asset(&joined).to_string_lossy().into_owned()
+    Some(canonicalize_for_asset(&joined).to_string_lossy().into_owned())
 }
 
 fn highlight_code(lang: &str, code: &str) -> String {
@@ -310,8 +328,38 @@ pub fn render_markdown_to_html_with_base(
     // Incremental line tracking — avoid O(n²) rescans of `source` per heading.
     let mut current_line: usize = 1;
     let mut scanned: usize = 0;
+    let mut blocked_image_depth = 0usize;
 
     for (event, range) in parser {
+        // Rewrite images before the buffers below so the zero-network policy also
+        // applies to images nested in headings.
+        let event = match event {
+            Event::Start(Tag::Image {
+                link_type,
+                dest_url,
+                title,
+                id,
+            }) => match resolve_image_src(&dest_url, base_dir) {
+                Some(resolved) => Event::Start(Tag::Image {
+                    link_type,
+                    dest_url: CowStr::from(resolved),
+                    title,
+                    id,
+                }),
+                None => {
+                    blocked_image_depth += 1;
+                    Event::Html(CowStr::from(
+                        "<span class=\"badge-fallback\">[".to_string(),
+                    ))
+                }
+            },
+            Event::End(TagEnd::Image) if blocked_image_depth > 0 => {
+                blocked_image_depth -= 1;
+                Event::Html(CowStr::from("]</span>".to_string()))
+            }
+            other => other,
+        };
+
         if let Some((ref mut lang, ref mut body)) = code_buf {
             match event {
                 Event::Text(text) | Event::Html(text) | Event::Code(text) => {
@@ -377,20 +425,6 @@ pub fn render_markdown_to_html_with_base(
             }
             Event::Start(Tag::CodeBlock(CodeBlockKind::Indented)) => {
                 code_buf = Some((String::new(), String::new()));
-            }
-            Event::Start(Tag::Image {
-                link_type,
-                dest_url,
-                title,
-                id,
-            }) => {
-                let resolved = resolve_image_src(&dest_url, base_dir);
-                events.push(Event::Start(Tag::Image {
-                    link_type,
-                    dest_url: CowStr::from(resolved),
-                    title,
-                    id,
-                }));
             }
             Event::Start(Tag::BlockQuote(Some(kind))) => {
                 let class = alert_class(kind);
@@ -476,10 +510,11 @@ pub fn render_markdown_chunk(source: &str, base_dir: Option<&Path>, max_lines: u
 #[cfg(test)]
 mod tests {
     use super::{
-        normalize_asset_path, render_markdown_chunk, render_markdown_to_html,
-        render_markdown_to_html_with_base,
+        canonicalize_for_asset, normalize_asset_path, render_markdown_chunk,
+        render_markdown_to_html, render_markdown_to_html_with_base, resolve_image_src,
     };
     use std::fs;
+    use std::path::Path;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     #[test]
@@ -561,6 +596,123 @@ mod tests {
                 || cfg!(windows),
             "resolved image should use an absolute path: {}",
             rendered.html
+        );
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn remote_http_and_https_images_are_never_loaded() {
+        for src in [
+            "http://example.com/pixel.png",
+            "https://example.com/pixel.png",
+            "HTTP://example.com/pixel.png",
+            "//example.com/pixel.png",
+        ] {
+            let rendered = render_markdown_to_html_with_base(
+                &format!("![tracker]({src})\n"),
+                Some(Path::new("/tmp/rmd-remote-images")),
+            );
+            let lower = rendered.html.to_ascii_lowercase();
+            assert!(
+                !lower.contains("<img"),
+                "remote image rendered for {src:?}: {}",
+                rendered.html
+            );
+            assert!(
+                !lower.contains("http://")
+                    && !lower.contains("https://")
+                    && !lower.contains("//example.com"),
+                "remote URL leaked into preview for {src:?}: {}",
+                rendered.html
+            );
+            assert!(
+                rendered.html.contains("<span class=\"badge-fallback\">[tracker]</span>"),
+                "blocked image should use the local fallback badge for {src:?}: {}",
+                rendered.html
+            );
+        }
+    }
+
+    #[test]
+    fn unsafe_image_sources_are_never_loaded() {
+        for src in [
+            "javascript:alert(1)",
+            "data:text/html;base64,PHNjcmlwdD4=",
+            "file://server/share/pixel.png",
+            "ftp://example.com/pixel.png",
+        ] {
+            let rendered = render_markdown_to_html(&format!("![tracker]({src})\n"));
+            assert!(
+                !rendered.html.contains("<img"),
+                "unsafe image rendered for {src:?}: {}",
+                rendered.html
+            );
+            assert!(
+                !rendered.html.contains(src),
+                "unsafe URL leaked into preview for {src:?}: {}",
+                rendered.html
+            );
+            assert!(
+                rendered.html.contains("badge-fallback"),
+                "unsafe image should use the local fallback badge for {src:?}: {}",
+                rendered.html
+            );
+        }
+    }
+
+    #[test]
+    fn blocked_images_in_headings_are_replaced_too() {
+        let rendered = render_markdown_to_html("# ![tracker](https://example.com/pixel.png)\n");
+        let lower = rendered.html.to_ascii_lowercase();
+        assert!(!lower.contains("<img"), "{}", rendered.html);
+        assert!(!lower.contains("https://"), "{}", rendered.html);
+        assert!(lower.contains("badge-fallback"), "{}", rendered.html);
+    }
+
+    #[test]
+    fn inline_data_images_are_local_and_other_data_urls_are_blocked() {
+        let inline = "data:image/png;base64,iVBORw0KGgo=";
+        assert_eq!(resolve_image_src(inline, None).as_deref(), Some(inline));
+        assert_eq!(
+            resolve_image_src(" DATA:IMAGE/PNG;BASE64,AAAA ", None).as_deref(),
+            Some("DATA:IMAGE/PNG;BASE64,AAAA")
+        );
+        assert_eq!(
+            resolve_image_src("data:text/html;base64,PHNjcmlwdD4=", None),
+            None
+        );
+        assert_eq!(resolve_image_src("javascript:alert(1)", None), None);
+        assert_eq!(resolve_image_src("", None), None);
+    }
+
+    #[test]
+    fn local_image_sources_still_resolve() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("rmd-img-policy-{nanos}"));
+        fs::create_dir_all(dir.join("assets")).unwrap();
+        let img = dir.join("assets/badge.svg");
+        fs::write(&img, "<svg xmlns='http://www.w3.org/2000/svg'></svg>").unwrap();
+        let expected = canonicalize_for_asset(&img).to_string_lossy().into_owned();
+
+        assert_eq!(
+            resolve_image_src("./assets/badge.svg", Some(&dir)).as_deref(),
+            Some(expected.as_str())
+        );
+        assert_eq!(
+            resolve_image_src("assets/badge.svg", Some(&dir)).as_deref(),
+            Some(expected.as_str())
+        );
+        assert_eq!(
+            resolve_image_src(&expected, Some(&dir)).as_deref(),
+            Some(expected.as_str())
+        );
+        // A Windows drive path is local, not a URL scheme.
+        assert_eq!(
+            resolve_image_src(r"C:\notes\img.png", None).as_deref(),
+            Some(r"C:\notes\img.png")
         );
         let _ = fs::remove_dir_all(dir);
     }
