@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.2.5 — 2026-12-05
+
+Beta follow-up: toolbar cleanup, editor-state fixes and mixed-direction text.
+
+### Changed
+- Quick Look eye icon removed from the title bar; Ctrl+Space still opens Quick Look (#141)
+- Sidebar toggle moved into the sidebar header in place of the X (#142)
+
+### Fixed
+- Live preview now re-renders as you type; Read mode shows current unsaved text (#143)
+- Ctrl+S saves the active document and opens Save As for untitled files (#144)
+- Mode switching after typing in Write mode keeps content and applies immediately (#145)
+- Mixed Arabic/English text uses per-block direction in Quick Look and previews (#146)
+- Windows CI image-path test unblocked by keeping local drive paths through the sanitizer (#147)
+
+### Guarantees
+- No AI features, no runtime network calls, no design changes beyond the issues listed above
+- GitHub releases stay marked as beta prereleases
+- Code signing / SmartScreen Unknown publisher remains an owner decision (#75)
+
 ## v0.2.4 — 2026-12-04
 
 Beta follow-up after v0.2.3: five small Windows UX fixes.
