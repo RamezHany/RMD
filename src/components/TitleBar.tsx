@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import rmdMarkUrl from "../assets/rmd-mark.svg";
 import {
   SnapZone,
@@ -428,7 +428,7 @@ export function TitleBar() {
                 type="button"
                 className={`mode-btn ${editorMode === m.id ? "mode-btn--active" : ""}`}
                 aria-pressed={editorMode === m.id}
-                onClick={() => startTransition(() => setEditorMode(m.id))}
+                onClick={() => setEditorMode(m.id)}
               >
                 {m.label}
               </button>
