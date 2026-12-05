@@ -479,6 +479,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   filesRef.current = files;
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
+  const activeTabIdRef = useRef(activeTabId);
+  activeTabIdRef.current = activeTabId;
 
   const loadWorkspaceIntoState = useCallback((folder: string, entries: RustWorkspaceEntry[]) => {
     setFiles(mapWorkspaceEntries(entries, folder.replace(/\\/g, "/")));
@@ -784,15 +786,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     openDroppedFile("untitled.md", content);
   }, [openDroppedFile]);
 
-  const updateActiveContent = useCallback(
-    (content: string) => {
-      if (!activeTabId) return;
-      setTabs((prev) =>
-        prev.map((tab) => (tab.id === activeTabId ? { ...tab, content } : tab))
-      );
-    },
-    [activeTabId]
-  );
+  // Editor widgets register their callbacks once, so this must stay stable and
+  // always resolve the current tab instead of capturing an old activeTabId.
+  const updateActiveContent = useCallback((content: string) => {
+    const tabId = activeTabIdRef.current;
+    if (!tabId) return;
+    setTabs((prev) =>
+      prev.map((tab) => (tab.id === tabId ? { ...tab, content } : tab))
+    );
+  }, []);
 
   const pathsMatch = useCallback((a: string, b: string) => {
     return a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();
