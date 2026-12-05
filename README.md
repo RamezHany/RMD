@@ -43,8 +43,20 @@ So I'm building it myself.
 - **Autosave** with an external-change conflict banner — if the file changes on disk while you edit, RMD tells you instead of silently overwriting. Closing with unsaved edits asks first, and read-only save failures offer Save As.
 - **Reading comforts** — table of contents, light/dark/System themes, collapsible sidebar, tab-size control, customizable keyboard shortcuts, in-editor find.
 - **Local-only error reporting** — panics and WebView errors go to a local log; a friendly error screen can copy diagnostics. Nothing is sent anywhere.
-- **100% offline** — no accounts, no cloud, no telemetry. The app makes **no runtime network calls** (enforced by CSP `connect-src 'none'`); your files never leave your machine.
+- **Offline by default** — no accounts, no cloud, no telemetry. With update checks off (the default), the app makes **no runtime network calls**; the webview always enforces CSP `connect-src 'none'`. Your files never leave your machine.
 - **Fast and small** — a Rust core with a native webview; a 1 MB Markdown file opens and renders in under a second.
+
+## Privacy and updates
+
+RMD is **fully offline by default**. The only way it can use the network is the
+**Check for updates automatically** switch in Settings → General, which starts
+**off**. When you turn it on, the Rust core sends one unauthenticated `GET` to
+`https://api.github.com/repos/RamezHany/RMD/releases/latest` at launch and every
+6 hours. It sends no files, paths, tokens, telemetry, or user data — only the
+ordinary metadata of an HTTPS request. The check runs outside the webview, so
+`connect-src 'none'` stays in force. Turning the switch off restores zero app
+network requests. Details and a verification checklist are in
+[docs/network-policy.md](docs/network-policy.md).
 
 ## Stack
 

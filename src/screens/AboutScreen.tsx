@@ -1,6 +1,11 @@
 import rmdMarkUrl from "../assets/rmd-mark.svg";
 import { openExternalUrl } from "../lib/bridge";
 import { SettingsSection, useAppState } from "../state/appStore";
+import {
+  useUpdateCheck,
+  type AvailableUpdate,
+  type UpdateCheckStatus,
+} from "../state/updateCheck";
 
 const NAV_ITEMS: { id: SettingsSection; label: string }[] = [
   { id: "general", label: "General" },
@@ -11,8 +16,30 @@ const NAV_ITEMS: { id: SettingsSection; label: string }[] = [
   { id: "about", label: "About" },
 ];
 
+function aboutStatusLine(
+  enabled: boolean,
+  status: UpdateCheckStatus,
+  available: AvailableUpdate | null
+): string {
+  const version = `v${__RMD_VERSION__}`;
+  if (!enabled) return `${version} · offline — update checks are off (zero network calls)`;
+  switch (status) {
+    case "checking":
+      return `${version} · checking for updates…`;
+    case "available":
+      return `${version} · v${available?.version ?? ""} is available`;
+    case "current":
+      return `${version} · you're up to date`;
+    case "error":
+      return `${version} · update check unavailable — RMD will retry`;
+    default:
+      return `${version} · automatic update checks are on`;
+  }
+}
+
 export function AboutScreen() {
-  const { openSettingsAt, setScreen } = useAppState();
+  const { openSettingsAt, setScreen, settings } = useAppState();
+  const { status, available } = useUpdateCheck();
 
   return (
     <div className="editor-main">
@@ -53,7 +80,8 @@ export function AboutScreen() {
         <p className="about-desc">
           RMD is a fast, private Markdown editor and viewer. It opens any .md file instantly with
           Quick Look, renders it exactly like GitHub, and edits in four modes — Code, Write, Split
-          and Read. It makes zero network calls: your files never leave your machine.
+          and Read. By default it makes no network calls at all. If you enable automatic update
+          checks, the only request goes to GitHub's releases API; your files never leave your machine.
         </p>
 
         <div className="about-meta-card">
@@ -77,8 +105,17 @@ export function AboutScreen() {
 
         <div className="about-update-row">
           <span className="about-update-status">
-            {`v${__RMD_VERSION__} · offline build — update checks are disabled (zero network calls)`}
+            {aboutStatusLine(settings.checkForUpdates, status, available)}
           </span>
+          {settings.checkForUpdates && status === "available" && available && (
+            <button
+              type="button"
+              className="about-update-btn"
+              onClick={() => void openExternalUrl(available.releaseUrl)}
+            >
+              View release ↗
+            </button>
+          )}
         </div>
 
         <div className="about-links-row">

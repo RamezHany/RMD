@@ -218,7 +218,7 @@ export function SetupScreen() {
             <p className="setup-subtitle" style={{ lineHeight: 1.6 }}>
               RMD opens files in <strong>{settings.defaultView}</strong> mode, watches{" "}
               <code style={{ fontFamily: "var(--font-mono)" }}>{settings.workspaceFolder}</code>,
-              and makes zero network calls.
+              and makes no network calls by default.
             </p>
           </div>
         )}

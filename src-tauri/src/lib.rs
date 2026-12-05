@@ -4,6 +4,7 @@ pub mod markdown;
 mod os_integration;
 mod quicklook;
 mod settings;
+mod updates;
 mod watcher;
 
 use launch::{parse_env_launch_args, parse_launch_args, LaunchState, LaunchTarget};
@@ -373,6 +374,7 @@ pub fn run() {
             get_launch_target,
             settings::load_settings,
             settings::save_settings,
+            updates::check_for_updates,
             quicklook::show_quick_look,
             quicklook::quick_look_document,
             quicklook::close_quick_look,

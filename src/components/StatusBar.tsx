@@ -1,14 +1,17 @@
 import { useAppState } from "../state/appStore";
 
 export function StatusBar() {
-  const { screen, editorMode, cursor, activeTab } = useAppState();
+  const { screen, editorMode, cursor, activeTab, settings } = useAppState();
   const readOnlyTag = activeTab?.readOnly ? "Read-only · " : "";
 
   if (screen === "about") {
     return (
       <footer className="statusbar">
         <span>About · RMD v{__RMD_VERSION__}</span>
-        <span>Zero network calls · ~10 MB</span>
+        <span>
+          {settings.checkForUpdates ? "Update checks on · only network call" : "Zero network calls"} ·
+          ~10 MB
+        </span>
       </footer>
     );
   }
@@ -17,7 +20,7 @@ export function StatusBar() {
     return (
       <footer className="statusbar">
         <span>Settings · RMD v{__RMD_VERSION__}</span>
-        <span>Offline · no AI</span>
+        <span>{settings.checkForUpdates ? "Update checks on · no AI" : "Offline · no AI"}</span>
       </footer>
     );
   }

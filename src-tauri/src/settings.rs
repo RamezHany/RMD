@@ -33,6 +33,10 @@ pub struct AppSettings {
     pub autosave: bool,
     #[serde(default)]
     pub shortcuts: HashMap<String, String>,
+    /// Opt-in automatic update check. Off by default so RMD is fully offline
+    /// until the user explicitly allows the single update endpoint request.
+    #[serde(default)]
+    pub check_for_updates: bool,
     pub setup_completed: bool,
     pub recent_files: Vec<RecentFileEntry>,
 }
@@ -59,6 +63,7 @@ impl Default for AppSettings {
             line_numbers: true,
             autosave: true,
             shortcuts: HashMap::new(),
+            check_for_updates: false,
             setup_completed: false,
             recent_files: Vec::new(),
         }
@@ -233,6 +238,27 @@ mod tests {
         legacy.as_object_mut().expect("object").remove("sidebarOpen");
         fs::write(&path, serde_json::to_string(&legacy).expect("serialize")).expect("write legacy");
         assert!(load_settings_from_path(&path).sidebar_open);
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn update_check_defaults_off_and_survives_legacy_settings() {
+        let path = temp_settings_path("update-check");
+        assert!(!AppSettings::default().check_for_updates);
+
+        let mut settings = AppSettings::default();
+        settings.check_for_updates = true;
+        save_settings_to_path(&path, &settings).expect("save");
+        assert!(load_settings_from_path(&path).check_for_updates);
+
+        let mut legacy: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).expect("read")).expect("parse");
+        legacy
+            .as_object_mut()
+            .expect("object")
+            .remove("checkForUpdates");
+        fs::write(&path, serde_json::to_string(&legacy).expect("serialize")).expect("write legacy");
+        assert!(!load_settings_from_path(&path).check_for_updates);
         let _ = fs::remove_file(&path);
     }
 }
