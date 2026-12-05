@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -13,6 +13,10 @@ export default defineConfig({
   plugins: [react()],
   define: { __RMD_VERSION__: JSON.stringify(tauriConfig.version) },
   clearScreen: false,
+  test: {
+    // The node:test script in scripts/ is not a Vitest suite.
+    include: ["src/**/*.test.ts"],
+  },
   server: {
     port: 1420,
     strictPort: true,
