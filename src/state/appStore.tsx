@@ -33,6 +33,11 @@ import {
 } from "../lib/bridge";
 import { DEFAULT_SHORTCUTS, ShortcutMap, mergeShortcuts } from "../lib/shortcuts";
 
+// The persisted shape in bridge.ts is being refactored in parallel. Extend it
+// locally: the update flag round-trips because the normalizer spreads all
+// keys from the loaded settings object.
+type PersistedSettingsWithUpdates = PersistedAppSettings & { checkForUpdates?: boolean };
+
 export type AppScreen = "editor" | "welcome" | "setup" | "settings" | "about";
 export type EditorMode = "code" | "write" | "split" | "read";
 export type SettingsSection = "general" | "editor" | "quicklook" | "appearance" | "shortcuts" | "about";
@@ -63,6 +68,7 @@ export interface RmdSettings {
   wordWrap: boolean;
   lineNumbers: boolean;
   autosave: boolean;
+  checkForUpdates: boolean;
   shortcuts: ShortcutMap;
 }
 
@@ -155,10 +161,12 @@ const DEFAULT_SETTINGS: RmdSettings = {
   wordWrap: DEFAULT_PERSISTED_SETTINGS.wordWrap,
   lineNumbers: DEFAULT_PERSISTED_SETTINGS.lineNumbers,
   autosave: DEFAULT_PERSISTED_SETTINGS.autosave,
+  checkForUpdates: false,
   shortcuts: DEFAULT_SHORTCUTS,
 };
 
 function toRmdSettings(persisted: PersistedAppSettings): RmdSettings {
+  const withUpdates = persisted as PersistedSettingsWithUpdates;
   return {
     userName: persisted.userName,
     workspaceFolder: persisted.workspaceFolder,
@@ -174,6 +182,7 @@ function toRmdSettings(persisted: PersistedAppSettings): RmdSettings {
     wordWrap: persisted.wordWrap,
     lineNumbers: persisted.lineNumbers,
     autosave: persisted.autosave,
+    checkForUpdates: withUpdates.checkForUpdates ?? false,
     shortcuts: mergeShortcuts({
       ...persisted.shortcuts,
       quickLook:

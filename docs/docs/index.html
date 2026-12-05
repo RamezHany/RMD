@@ -53,7 +53,7 @@
         <h1>RMD documentation</h1>
         <p>These pages describe RMD as it behaves at version 0.2.2.</p>
         <h2>Introduction</h2>
-        <p>RMD is a fast Markdown editor and viewer built for README files, notes and documentation. It runs as a desktop app on Windows with a Tauri 2 shell and a React interface. RMD makes no runtime network calls: the webview policy sets <code>connect-src 'none'</code>.</p>
+        <p>RMD is a fast Markdown editor and viewer built for README files, notes and documentation. It runs as a desktop app on Windows with a Tauri 2 shell and a React interface. RMD makes no runtime network calls by default: the webview policy always sets <code>connect-src 'none'</code>. You can optionally enable automatic update checks in Settings → General; that is the only network request RMD can make.</p>
         <p>It is for people who write Markdown and want a clean preview without a browser, a cloud service or an AI assistant. There are no AI features in RMD.</p>
         <figure class="window-frame docs-figure">
           <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Split mode</span></div>
@@ -132,8 +132,11 @@
             <tr><td>Run in the background</td><td>Keeps RMD available for instant Quick Look.</td></tr>
             <tr><td>Launch at login</td><td>Starts RMD when Windows signs in.</td></tr>
             <tr><td>Sidebar</td><td>Visibility of the FILES + OUTLINE panel; toggled with Ctrl+B.</td></tr>
+            <tr><td>Check for updates automatically</td><td><strong>Off by default.</strong> When on, checks GitHub for a newer release at launch and every 6 hours; the only network request RMD makes.</td></tr>
           </tbody>
         </table>
+        <h3>Updates and privacy</h3>
+        <p>With automatic update checks off, RMD is fully offline: no telemetry, no cloud, no network requests. When the switch is on, the Rust core sends one unauthenticated <code>GET</code> to <code>https://api.github.com/repos/RamezHany/RMD/releases/latest</code> at launch and then every 6 hours, with an <code>Accept: application/vnd.github+json</code> header and a <code>User-Agent</code> of <code>RMD/&lt;version&gt;</code>. No files, paths, tokens, or other user data are sent. The check does not run in the webview, which keeps <code>connect-src 'none'</code>. <strong>Check now</strong> runs the same request on demand; it is disabled when the switch is off. Toggling the switch off stops all app network traffic immediately. See <a href="https://github.com/RamezHany/RMD/blob/main/docs/network-policy.md">the network policy</a> for details and a verification checklist.</p>
         <h3>Editor</h3>
         <table>
           <thead><tr><th>Setting</th><th>What it does</th></tr></thead>
@@ -196,7 +199,7 @@ rmd -q notes.md            # short form of --quick-look</code></pre>
         <h3>Where are my settings stored?</h3>
         <p>In the RMD application configuration folder on your machine. Settings, recent files and setup completion are written there and read on the next launch.</p>
         <h3>Does RMD send my files anywhere?</h3>
-        <p>No. There are no runtime network calls; the webview content policy blocks outbound connections. Relative images in Markdown are resolved to local files.</p>
+        <p>No. Your files are never uploaded. With automatic update checks off (the default), there are no runtime network calls and the webview content policy blocks outbound connections. If you turn checks on, the only request is an unauthenticated GitHub releases API call described above. Relative images in Markdown are resolved to local files.</p>
         <h3>A file changed outside RMD. What should I do?</h3>
         <p>Use the conflict banner to reload the version on disk or keep your local edits. Autosave can be turned off in Settings → Editor.</p>
         <h3>Quick Look shows a preview but I cannot see the editor behind it.</h3>

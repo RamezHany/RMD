@@ -1,5 +1,11 @@
 import { EditorMode, SettingsSection, useAppState } from "../state/appStore";
 import {
+  useUpdateCheck,
+  type AvailableUpdate,
+  type UpdateCheckStatus,
+} from "../state/updateCheck";
+import { openExternalUrl } from "../lib/bridge";
+import {
   DEFAULT_SHORTCUTS,
   SHORTCUT_ACTIONS,
   SHORTCUT_LABELS,
@@ -25,6 +31,26 @@ const VIEW_MODES: { id: EditorMode; label: string }[] = [
   { id: "code", label: "Code" },
 ];
 
+function updateStatusLine(
+  enabled: boolean,
+  status: UpdateCheckStatus,
+  available: AvailableUpdate | null
+): string {
+  if (!enabled) return "Off — RMD makes no network requests.";
+  switch (status) {
+    case "checking":
+      return "Checking for updates…";
+    case "available":
+      return `v${available?.version ?? ""} is available.`;
+    case "current":
+      return "You're up to date.";
+    case "error":
+      return "Last check failed — RMD will retry later.";
+    default:
+      return "Checks run at launch and every 6 hours.";
+  }
+}
+
 export function SettingsScreen() {
   const {
     settingsSection,
@@ -33,6 +59,7 @@ export function SettingsScreen() {
     updateSettings,
     setScreen,
   } = useAppState();
+  const { status, available, checkNow } = useUpdateCheck();
   const [capturingAction, setCapturingAction] = useState<ShortcutAction | null>(null);
   const [shortcutConflict, setShortcutConflict] = useState<string | null>(null);
 
@@ -179,6 +206,51 @@ export function SettingsScreen() {
                   <span className="rh-switch-knob" />
                 </button>
               </div>
+            </div>
+
+            <div className="settings-group-label">UPDATES</div>
+            <div className="settings-toggle-stack">
+              <div className="settings-toggle-row">
+                <span>Check for updates automatically</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="Check for updates automatically"
+                  aria-checked={settings.checkForUpdates}
+                  className={`rh-switch ${settings.checkForUpdates ? "rh-switch--on" : ""}`}
+                  onClick={() =>
+                    updateSettings({ checkForUpdates: !settings.checkForUpdates })
+                  }
+                >
+                  <span className="rh-switch-knob" />
+                </button>
+              </div>
+            </div>
+            <p className="settings-footnote" style={{ marginTop: 8 }}>
+              Off by default. When on, RMD checks GitHub once at launch and every 6 hours — this is
+              the only network request RMD ever makes. When off, RMD is fully offline.
+            </p>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 12 }}>
+              <button
+                type="button"
+                className="rh-btn rh-btn--ghost"
+                disabled={!settings.checkForUpdates || status === "checking"}
+                onClick={() => void checkNow()}
+              >
+                {status === "checking" ? "Checking…" : "Check now"}
+              </button>
+              <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
+                {updateStatusLine(settings.checkForUpdates, status, available)}
+              </span>
+              {settings.checkForUpdates && status === "available" && available && (
+                <button
+                  type="button"
+                  className="rh-btn rh-btn--ghost"
+                  onClick={() => void openExternalUrl(available.releaseUrl)}
+                >
+                  View release ↗
+                </button>
+              )}
             </div>
 
             <div className="settings-divider" />

@@ -1,5 +1,6 @@
 import { Component, useEffect, useRef, type ErrorInfo, type ReactNode } from "react";
 import { AppStateProvider, useAppState } from "./state/appStore";
+import { UpdateCheckProvider } from "./state/updateCheck";
 import { TitleBar } from "./components/TitleBar";
 import { StatusBar } from "./components/StatusBar";
 import { EditorWorkspace } from "./screens/EditorWorkspace";
@@ -367,7 +368,9 @@ export default function App() {
   return (
     <RmdErrorBoundary>
       <AppStateProvider>
-        <RmdShell />
+        <UpdateCheckProvider>
+          <RmdShell />
+        </UpdateCheckProvider>
       </AppStateProvider>
     </RmdErrorBoundary>
   );

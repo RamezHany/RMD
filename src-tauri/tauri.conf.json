@@ -38,7 +38,7 @@
     "copyright": "Copyright © 2026 Ramez Hany (Syncode). Licensed under Apache-2.0.",
     "category": "DeveloperTool",
     "shortDescription": "Markdown editor & viewer",
-    "longDescription": "RMD is a fast, private Markdown editor and viewer for READMEs and notes. It includes Code, Write, Split, and Read modes, Quick Look, a file tree and outline, and works offline with no network calls.",
+    "longDescription": "RMD is a fast, private Markdown editor and viewer for READMEs and notes. It includes Code, Write, Split, and Read modes, Quick Look, a file tree and outline, and works offline by default. An optional, opt-in update check is the only network request it can make.",
     "icon": [
       "icons/32x32.png",
       "icons/64x64.png",
