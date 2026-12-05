@@ -481,6 +481,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   tabsRef.current = tabs;
   const activeTabIdRef = useRef(activeTabId);
   activeTabIdRef.current = activeTabId;
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
 
   const loadWorkspaceIntoState = useCallback((folder: string, entries: RustWorkspaceEntry[]) => {
     setFiles(mapWorkspaceEntries(entries, folder.replace(/\\/g, "/")));
@@ -1078,30 +1080,33 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, [persistTab, tabs]);
 
   const saveActiveFile = useCallback(async () => {
-    if (!activeTab) return;
-    if (activeTab.path.startsWith("sample://") || activeTab.path.startsWith("untitled://")) {
-      await saveActiveFileAs();
+    // Read through a ref: keyboard handlers can outlive the render that created
+    // them, and must still save the tab the user is looking at.
+    const tab = activeTabRef.current;
+    if (!tab) return;
+    if (tab.path.startsWith("sample://") || tab.path.startsWith("untitled://")) {
+      await saveTabAs(tab.id);
       return;
     }
     try {
-      await saveMarkdownFile(activeTab.path, activeTab.content);
+      await saveMarkdownFile(tab.path, tab.content);
       setTabs((prev) =>
-        prev.map((tab) =>
-          tab.id === activeTab.id
-            ? { ...tab, savedContent: tab.content, updatedAgo: "just now" }
-            : tab
+        prev.map((item) =>
+          item.id === tab.id && item.content === tab.content
+            ? { ...item, savedContent: tab.content, updatedAgo: "just now" }
+            : item
         )
       );
-      setSaveError((prev) => (prev?.tabId === activeTab.id ? null : prev));
-      trackRecent(activeTab.path, activeTab.name);
+      setSaveError((prev) => (prev?.tabId === tab.id ? null : prev));
+      trackRecent(tab.path, tab.name);
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      setSaveError({ tabId: activeTab.id, message: detail });
-      if (await askSaveAsAfterFailure(activeTab.name, detail)) {
-        await saveTabAs(activeTab.id);
+      setSaveError({ tabId: tab.id, message: detail });
+      if (await askSaveAsAfterFailure(tab.name, detail)) {
+        await saveTabAs(tab.id);
       }
     }
-  }, [activeTab, saveActiveFileAs, saveTabAs, trackRecent]);
+  }, [saveTabAs, trackRecent]);
 
   const openQuickLook = useCallback(
     (file?: WorkspaceFileNode) => {

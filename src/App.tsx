@@ -164,7 +164,8 @@ function RmdShell() {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      // Editors and the webview may mark chords as handled in the bubble phase;
+      // capture them first so app shortcuts such as Ctrl+S still run.
       if (e.key === "Escape" && quickLookFile) {
         e.preventDefault();
         closeQuickLook();
@@ -211,8 +212,8 @@ function RmdShell() {
       }
     };
 
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [
     openLocalFilePicker,
     openFolderPicker,
