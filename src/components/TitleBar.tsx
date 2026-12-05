@@ -492,31 +492,6 @@ export function TitleBar() {
                 <button
                   type="button"
                   className="icon-action-btn"
-                  aria-label={
-                    activeTab
-                      ? `Quick Look (${settings.shortcuts.quickLook})`
-                      : "Quick Look (open a file first)"
-                  }
-                  title={
-                    activeTab
-                      ? `Quick Look (${settings.shortcuts.quickLook})`
-                      : "Open a Markdown file first, then use Quick Look"
-                  }
-                  disabled={!activeTab}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    if (activeTab) openQuickLook();
-                  }}
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  className="icon-action-btn"
                   aria-label="Settings"
                   title="Settings"
                   onClick={() => openSettingsAt("general")}
