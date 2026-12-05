@@ -56,6 +56,10 @@ function joinFsPath(baseDir: string, relative: string): string {
 
 export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
   const { activeTab, updateActiveContent, setCursor, settings } = useAppState();
+  // Tiptap keeps the callback it was created with; route through a ref so edits
+  // always reach the current store action.
+  const updateActiveContentRef = useRef(updateActiveContent);
+  updateActiveContentRef.current = updateActiveContent;
   const applyingExternalRef = useRef(false);
   const lastEmittedRef = useRef<string>(activeTab?.content ?? "");
   const baselineSourceRef = useRef<string>(activeTab?.content ?? "");
@@ -152,7 +156,7 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
         baselineSourceRef.current
       );
       lastEmittedRef.current = emitted;
-      updateActiveContent(emitted);
+      updateActiveContentRef.current(emitted);
       const { from } = ed.state.selection;
       const text = ed.state.doc.textBetween(0, from, "\n", "\n");
       const lines = text.split("\n");
