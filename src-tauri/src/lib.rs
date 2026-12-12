@@ -1,4 +1,5 @@
 mod asset_scope;
+mod atomic_write;
 mod error_log;
 mod launch;
 pub mod markdown;
@@ -142,20 +143,7 @@ fn write_file_inner(path: &str, content: &str) -> Result<(), String> {
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
         Err(err) => return Err(format!("Could not inspect {path}: {err}")),
     }
-    let parent = file_path.parent().filter(|p| !p.as_os_str().is_empty());
-    let dir = parent.unwrap_or_else(|| Path::new("."));
-    let file_name = file_path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("untitled.md");
-    let temp_path = dir.join(format!(".{file_name}.rmd-tmp"));
-    fs::write(&temp_path, content)
-        .map_err(|err| format!("Could not write temp file for {path}: {err}"))?;
-    fs::rename(&temp_path, file_path).map_err(|err| {
-        let _ = fs::remove_file(&temp_path);
-        format!("Could not finalize write to {path}: {err}")
-    })?;
-    Ok(())
+    atomic_write::write(file_path, content.as_bytes())
 }
 
 #[tauri::command]
