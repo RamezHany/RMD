@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
-import { Compartment, EditorState } from "@codemirror/state";
+import { Compartment, EditorState, Transaction } from "@codemirror/state";
 import { EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
@@ -206,6 +206,9 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
         selection: {
           anchor: Math.min(prevHead, value.length),
         },
+        // A value arriving from outside the editor is a sync, not an edit.
+        // Keeping it out of history prevents undoing into another document.
+        annotations: Transaction.addToHistory.of(false),
       });
       isInternalSync.current = false;
     }

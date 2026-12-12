@@ -33,6 +33,7 @@ import {
   watchOpenFiles,
 } from "../lib/bridge";
 import { DEFAULT_SHORTCUTS, ShortcutMap, mergeShortcuts } from "../lib/shortcuts";
+import { applyWatcherReload } from "./watcherReload";
 
 // The persisted shape in bridge.ts is being refactored in parallel. Extend it
 // locally: the update flag round-trips because the normalizer spreads all
@@ -831,19 +832,27 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (!isDirtyTab(tab)) {
+        const captured = tab.content;
         try {
           const opened = await readMarkdownFile(tab.path);
+          // The read is async: the user may have typed, saved, or closed the tab
+          // while it was in flight. Keep their newer state and raise a conflict.
+          const postRead = applyWatcherReload(
+            tabsRef.current,
+            tab.id,
+            captured,
+            opened,
+            { path: tab.path, name: tab.name }
+          );
+          if (postRead.conflict) {
+            setConflictForTab(tab.id, postRead.conflict);
+            return;
+          }
           setTabs((prev) =>
-            prev.map((item) =>
-              item.id === tab.id
-                ? {
-                    ...item,
-                    content: opened.content,
-                    savedContent: opened.content,
-                    updatedAgo: "just now",
-                  }
-                : item
-            )
+            applyWatcherReload(prev, tab.id, captured, opened, {
+              path: tab.path,
+              name: tab.name,
+            }).tabs
           );
           setConflictForTab(tab.id, null);
         } catch {
@@ -887,19 +896,29 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      const captured = tab.content;
       try {
         const opened = await readMarkdownFile(tab.path);
+        // A reload discards local edits, but anything typed while the read was
+        // in flight must still be preserved. The dirty state is expected here
+        // because the conflict banner was raised for this very reason.
+        const postRead = applyWatcherReload(
+          tabsRef.current,
+          tab.id,
+          captured,
+          opened,
+          { path: tab.path, name: tab.name, allowDirty: true }
+        );
+        if (postRead.conflict) {
+          setConflictForTab(tab.id, postRead.conflict);
+          return;
+        }
         setTabs((prev) =>
-          prev.map((item) =>
-            item.id === tab.id
-              ? {
-                  ...item,
-                  content: opened.content,
-                  savedContent: opened.content,
-                  updatedAgo: "just now",
-                }
-              : item
-          )
+          applyWatcherReload(prev, tab.id, captured, opened, {
+            path: tab.path,
+            name: tab.name,
+            allowDirty: true,
+          }).tabs
         );
       } catch {
         // Keep local edits if reload fails.
