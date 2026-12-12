@@ -1,9 +1,11 @@
 name: Release Linux packages
 
 on:
-  push:
-    tags:
-      - "v*.*.*"
+  # Run after the Windows build so a single publish job can attach both the
+  # Windows and Linux artifacts to exactly one GitHub release per tag.
+  workflow_run:
+    workflows: ["Release Windows installer"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       tag:
@@ -13,20 +15,52 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   linux-installer:
-    name: Build and attach Linux packages
+    name: Build Linux packages
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-22.04
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
+      - name: Download release tag from the Windows workflow run
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v4
+        with:
+          name: release-meta
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: meta
+
+      - name: Resolve release tag
+        id: tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f meta/release-tag.txt ]; then
+            TAG=$(tr -d '\r\n' < meta/release-tag.txt)
+          elif [ -n '${{ inputs.tag }}' ]; then
+            TAG='${{ inputs.tag }}'
+          else
+            TAG='${{ github.event.workflow_run.head_branch }}'
+          fi
+          if [ -z "$TAG" ]; then
+            echo "Could not determine the release tag" >&2
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Release tag: $TAG"
+
       - name: Check out release ref
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag || github.ref_name }}
+          ref: ${{ steps.tag.outputs.tag }}
 
       - name: Verify CHANGELOG entry for this release
         run: |
-          TAG='${{ inputs.tag || github.ref_name }}'
+          TAG='${{ steps.tag.outputs.tag }}'
           VERSION="${TAG#v}"
           if ! grep -Eq "^## v?${VERSION}\\b" CHANGELOG.md; then
             echo "CHANGELOG.md must have a ${VERSION} entry before release ${TAG}" >&2
@@ -85,14 +119,93 @@ jobs:
           echo "DEB: $DEB ($(wc -c < "$DEB") bytes)"
           echo "AppImage: $APPIMAGE ($(wc -c < "$APPIMAGE") bytes)"
 
-      - name: Attach Linux packages to release
-        uses: softprops/action-gh-release@v2
+      - name: Upload Linux packages artifact
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ inputs.tag || github.ref_name }}
-          name: RMD ${{ inputs.tag || github.ref_name }} beta
-          prerelease: true
-          files: |
+          name: linux-packages
+          path: |
             ${{ steps.packages.outputs.deb }}
             ${{ steps.packages.outputs.appimage }}
+          if-no-files-found: error
+
+  publish:
+    name: Publish release once (checksums and optional GPG signature)
+    needs: [linux-installer]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    # Secrets cannot be referenced in `if:` conditions. Mapping them to job-level
+    # env lets the signing steps degrade gracefully when they are not configured.
+    env:
+      GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+      GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+    steps:
+      - name: Download Windows installer from the triggering run
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: dist
+
+      - name: Download Linux packages artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-packages
+          path: dist
+
+      - name: Generate SHA256SUMS
+        run: |
+          set -euo pipefail
+          cd dist
+          find . -maxdepth 1 -type f ! -name 'SHA256SUMS*' -printf '%f\n' |
+            LC_ALL=C sort |
+            xargs -r sha256sum > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Import GPG key, sign and verify checksums
+        if: env.GPG_PRIVATE_KEY != ''
+        run: |
+          set -euo pipefail
+          cd dist
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
+          FINGERPRINT=$(gpg --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')
+          if [ -z "$FINGERPRINT" ]; then
+            echo "GPG_PRIVATE_KEY was imported but no signing key was found" >&2
+            exit 1
+          fi
+          printf '%s\n' "$GPG_PASSPHRASE" |
+            gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+              --armor --detach-sign --output SHA256SUMS.sig SHA256SUMS
+          gpg --armor --export "$FINGERPRINT" > RMD-release-public-key.asc
+          gpg --verify SHA256SUMS.sig SHA256SUMS
+          echo "Release signing key fingerprint: \`$FINGERPRINT\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Compare this fingerprint with the one reported by \`gpg --verify\`." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Warn when signing is not configured
+        if: env.GPG_PRIVATE_KEY == ''
+        run: |
+          echo "::warning::GPG_PRIVATE_KEY is not configured; publishing SHA256SUMS without a signature. Set GPG_PRIVATE_KEY and GPG_PASSPHRASE to sign future releases."
+          echo "GPG signing is not configured for this release; SHA256SUMS is published unsigned." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Collect release assets
+        id: assets
+        run: |
+          set -euo pipefail
+          {
+            echo 'assets<<RMD_ASSETS_EOF'
+            find "$PWD/dist" -maxdepth 1 -type f -print | LC_ALL=C sort
+            echo 'RMD_ASSETS_EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Publish assets in a single release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.linux-installer.outputs.tag }}
+          name: RMD ${{ needs.linux-installer.outputs.tag }} beta
+          prerelease: true
+          files: ${{ steps.assets.outputs.assets }}
           generate_release_notes: true
           fail_on_unmatched_files: true

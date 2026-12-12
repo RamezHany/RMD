@@ -12,11 +12,11 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   windows-installer:
-    name: Build and attach NSIS installer
+    name: Build Windows installer
     runs-on: windows-latest
     steps:
       - name: Check out release ref
@@ -65,13 +65,25 @@ jobs:
           "name=$($exe.Name)" >> $env:GITHUB_OUTPUT
           Write-Host "Installer: $($exe.FullName) ($($exe.Length) bytes)"
 
-      - name: Attach installer to release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ inputs.tag || github.ref_name }}
-          name: RMD ${{ inputs.tag || github.ref_name }} beta
-          prerelease: true
-          files: ${{ steps.installer.outputs.path }}
-          generate_release_notes: true
-          fail_on_unmatched_files: true
+      # The single publish job lives in release-linux.yml and runs in a separate
+      # workflow. Persist the release tag as an artifact so that job uses the
+      # exact same tag (workflow_run otherwise runs on the default branch).
+      - name: Record release tag for the publish workflow
+        shell: pwsh
+        run: |
+          $tag = '${{ inputs.tag || github.ref_name }}'
+          [System.IO.File]::WriteAllText('release-tag.txt', $tag)
 
+      - name: Upload Windows installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: ${{ steps.installer.outputs.path }}
+          if-no-files-found: error
+
+      - name: Upload release tag artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-meta
+          path: release-tag.txt
+          if-no-files-found: error
