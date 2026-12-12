@@ -8,6 +8,84 @@
   <link rel="icon" href="../assets/rmd-mark.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="../assets/styles.css" />
   <script src="../assets/app.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "RMD",
+    "description": "Source code for RMD, a fast, private Markdown editor and viewer built with Rust and Tauri.",
+    "codeRepository": "https://github.com/RamezHany/RMD",
+    "programmingLanguage": ["Rust", "TypeScript"],
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "url": "https://ramezhany.github.io/RMD/",
+    "author": {
+      "@type": "Person",
+      "name": "Ramez Hany",
+      "url": "https://ramez-hany.com",
+      "sameAs": [
+        "https://github.com/RamezHany",
+        "https://www.linkedin.com/in/rramez-hany",
+        "https://ramez-hany.com"
+      ]
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Why does Windows say \"unknown publisher\"?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "RMD is not code-signed. The installer and executable contain complete identity metadata and the RMD icon, but SmartScreen's publisher trust comes from a code-signing certificate. Removing that warning needs a purchased certificate and a signing step; it is tracked in issue #75 and is not part of this release."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Where are my settings stored?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "In the RMD application configuration folder on your machine. Settings, recent files and setup completion are written there and read on the next launch."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does RMD send my files anywhere?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Your files are never uploaded. With automatic update checks off (the default), there are no runtime network calls and the webview content policy blocks outbound connections. If you turn checks on, the only request is an unauthenticated GitHub releases API call described above. Relative images in Markdown are resolved to local files."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "A file changed outside RMD. What should I do?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Use the conflict banner to reload the version on disk or keep your local edits. Autosave can be turned off in Settings → Editor."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Quick Look shows a preview but I cannot see the editor behind it.",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Quick Look is a separate always-on-top window. Press Esc or click the close button to dismiss it. Reopen it any time with Ctrl+Space on a file row, from the tray, or with the --quick-look flag."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I use RMD without AI features?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes — current releases ship without AI features. The offline assistant work is tracked in issues #13–#15 and is roadmap-only."
+        }
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <header class="site-header">
@@ -195,7 +273,7 @@ rmd -q notes.md            # short form of --quick-look</code></pre>
       <section id="faq">
         <h2>FAQ &amp; troubleshooting</h2>
         <h3>Why does Windows say "unknown publisher"?</h3>
-        <p>RMD 0.2.2 is not code-signed. The installer and executable contain complete identity metadata and the RMD icon, but SmartScreen's publisher trust comes from a code-signing certificate. Removing that warning needs a purchased certificate and a signing step; it is not part of this release.</p>
+        <p>RMD is not code-signed. The installer and executable contain complete identity metadata and the RMD icon, but SmartScreen's publisher trust comes from a code-signing certificate. Removing that warning needs a purchased certificate and a signing step; it is tracked in issue #75 and is not part of this release.</p>
         <h3>Where are my settings stored?</h3>
         <p>In the RMD application configuration folder on your machine. Settings, recent files and setup completion are written there and read on the next launch.</p>
         <h3>Does RMD send my files anywhere?</h3>
@@ -203,9 +281,9 @@ rmd -q notes.md            # short form of --quick-look</code></pre>
         <h3>A file changed outside RMD. What should I do?</h3>
         <p>Use the conflict banner to reload the version on disk or keep your local edits. Autosave can be turned off in Settings → Editor.</p>
         <h3>Quick Look shows a preview but I cannot see the editor behind it.</h3>
-        <p>Quick Look is a separate always-on-top window. Press <code>Esc</code> or click the close button to dismiss it. Reopen it any time with the eye icon or <code>Space</code> on a file row.</p>
+        <p>Quick Look is a separate always-on-top window. Press <code>Esc</code> or click the close button to dismiss it. Reopen it any time with <code>Ctrl+Space</code> on a file row, from the tray, or with the <code>--quick-look</code> flag.</p>
         <h3>Can I use RMD without AI features?</h3>
-        <p>Yes — RMD has no AI features at all. Issues for AI work are tracked separately and are out of scope for v0.2.2.</p>
+        <p>Yes — current releases ship without AI features. The offline assistant work is tracked in issues #13–#15 and is roadmap-only.</p>
       </section>
     </main>
   </div>
@@ -218,7 +296,7 @@ rmd -q notes.md            # short form of --quick-look</code></pre>
         <a href="https://github.com/RamezHany/RMD/releases">Releases</a>
         <a href="../changelog/">Changelog</a>
       </nav>
-      <small>RMD — by Ramez Hany (Syncode). Apache-2.0.</small>
+      <small>RMD — by <a href="https://ramez-hany.com">Ramez Hany</a> (Syncode) · <a href="https://github.com/RamezHany">GitHub</a> · <a href="https://www.linkedin.com/in/rramez-hany">LinkedIn</a>. Apache-2.0.</small>
     </div>
   </footer>
 </body>

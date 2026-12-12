@@ -1,0 +1,29 @@
+# RMD
+
+> RMD is a fast, private, offline-first Markdown editor and viewer for Windows and Linux, built with Rust and Tauri 2. It renders GitHub-faithful previews and opens any Markdown file instantly with Quick Look. It is designed for READMEs, notes and docs, and current releases ship without AI features.
+
+## Key facts
+
+- Free and open source, licensed under Apache-2.0.
+- Offline by default: with automatic update checks off (the default), RMD makes no runtime network calls and the webview blocks outbound connections.
+- Four modes: Code, Write, Split (live preview) and Read.
+- Quick Look opens a rendered Markdown file from a file row with Ctrl+Space, from the tray, or via the `--quick-look` CLI flag.
+- Current release: v0.2.5 beta. Code signing is planned but not shipped (issue #75).
+- The offline AI assistant is roadmap-only (issues #13–#15) and is not in any shipped release.
+- Built with Rust and TypeScript (Tauri 2).
+
+## Canonical links
+
+- Project / landing page: https://ramezhany.github.io/RMD/
+- Documentation: https://ramezhany.github.io/RMD/docs/
+- Changelog: https://ramezhany.github.io/RMD/changelog/
+- Latest release: https://github.com/RamezHany/RMD/releases/latest
+- Repository: https://github.com/RamezHany/RMD
+- README: https://github.com/RamezHany/RMD#readme
+- Network policy: https://github.com/RamezHany/RMD/blob/main/docs/network-policy.md
+
+## Author
+
+- Ramez Hany (Syncode): https://ramez-hany.com
+- GitHub: https://github.com/RamezHany
+- LinkedIn: https://www.linkedin.com/in/rramez-hany

@@ -106,4 +106,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Short version: open an issue first, bran
 
 ## License
 
-[Apache-2.0](LICENSE) © Ramez Hany
+[Apache-2.0](LICENSE) © [Ramez Hany](https://ramez-hany.com) · [GitHub](https://github.com/RamezHany) · [LinkedIn](https://www.linkedin.com/in/rramez-hany)
