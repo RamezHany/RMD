@@ -61,6 +61,13 @@ instead of an `<img>` tag. This prevents tracking pixels and keeps
 the preview completely offline under CSP `connect-src 'none'`. Relative images
 still resolve against the document's directory.
 
+The Tauri `assetProtocol` scope starts **empty** in `tauri.conf.json`. Directories
+are registered at runtime when a workspace or document is opened, and the Rust
+renderer resolves every local image against that allow-list. Absolute paths outside
+those roots, `..` escapes that leave them, and UNC paths (`\\host\share\...`) are
+rejected and rendered as the local badge instead of becoming `asset:` URLs. Write
+mode validates local images through the same allow-list before converting them.
+
 ## WebView2 HTTPS connections observed during QA
 
 The QA report saw two established HTTPS connections from the Edge WebView2 process

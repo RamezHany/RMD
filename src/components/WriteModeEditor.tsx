@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
-import { HeadingItem } from "../lib/bridge";
+import { HeadingItem, resolveAssetUrl } from "../lib/bridge";
 import { createWriteEditorExtensions, getEditorMarkdown } from "../lib/writeEditor/extensions";
 import { preferOriginalWhenRoundTripUnchanged } from "../lib/writeEditor/roundTripGuard";
 import { useAppState } from "../state/appStore";
@@ -89,15 +89,25 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
   const value = activeTab?.content ?? "";
   const docTitle = activeTab?.name.replace(/\.md$/i, "") ?? "README";
   const hasUnsavedEdits = !!activeTab && activeTab.content !== activeTab.savedContent;
-  const resolveImageSrc = useCallback((src: string): string => {
-    if (!src || isExternalImageSrc(src)) return src;
+  const assetUrlCache = useRef(new Map<string, string>());
+  const resolveImageSrc = useCallback(async (src: string): Promise<string | null> => {
+    if (!src || isExternalImageSrc(src)) return null;
+    const cacheKey = `${activePathRef.current ?? ""}\u0000${src}`;
+    const cached = assetUrlCache.current.get(cacheKey);
+    if (cached !== undefined) return cached;
     try {
-      if (isAbsoluteFsPath(src)) return convertFileSrc(src);
       const baseDir = documentDir(activePathRef.current);
-      if (!baseDir) return src;
-      return convertFileSrc(joinFsPath(baseDir, src));
+      const absolute = isAbsoluteFsPath(src) ? src : baseDir ? joinFsPath(baseDir, src) : null;
+      if (!absolute) return null;
+      // The backend only returns paths inside directories registered when the
+      // document/workspace was opened. Everything else stays blocked.
+      const allowed = await resolveAssetUrl(absolute, baseDir);
+      if (!allowed) return null;
+      const converted = convertFileSrc(allowed);
+      assetUrlCache.current.set(cacheKey, converted);
+      return converted;
     } catch {
-      return src;
+      return null;
     }
   }, []);
   const rewriteRelativeImageSources = useCallback(
@@ -106,10 +116,9 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
       for (const node of root.querySelectorAll("img[src]")) {
         const raw = node.getAttribute("src");
         if (!raw || isExternalImageSrc(raw)) continue;
-        const resolved = resolveImageSrc(raw);
-        if (resolved !== raw) {
-          node.setAttribute("src", resolved);
-        }
+        void resolveImageSrc(raw).then((resolved) => {
+          if (resolved && resolved !== raw) node.setAttribute("src", resolved);
+        });
       }
     },
     [resolveImageSrc]

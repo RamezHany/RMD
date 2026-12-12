@@ -1,3 +1,4 @@
+mod asset_scope;
 mod error_log;
 mod launch;
 pub mod markdown;
@@ -7,8 +8,12 @@ mod settings;
 mod updates;
 mod watcher;
 
+use asset_scope::AssetRootState;
 use launch::{parse_env_launch_args, parse_launch_args, LaunchState, LaunchTarget};
-use markdown::{render_markdown_chunk, render_markdown_to_html_with_base, RenderedMarkdown};
+use markdown::{
+    render_markdown_chunk_with_roots, render_markdown_to_html_with_base_and_roots,
+    RenderedMarkdown,
+};
 use quicklook::QuickLookState;
 use serde::Serialize;
 use std::fs;
@@ -53,19 +58,55 @@ fn render_markdown(
     source: String,
     base_dir: Option<String>,
     max_lines: Option<usize>,
+    state: State<'_, AssetRootState>,
 ) -> RenderedMarkdown {
     let dir = base_dir
         .as_deref()
         .map(Path::new)
         .filter(|p| !p.as_os_str().is_empty());
     match max_lines {
-        Some(limit) if limit > 0 => render_markdown_chunk(&source, dir, limit),
-        _ => render_markdown_to_html_with_base(&source, dir),
+        Some(limit) if limit > 0 => {
+            render_markdown_chunk_with_roots(&source, dir, limit, &state)
+        }
+        _ => render_markdown_to_html_with_base_and_roots(&source, dir, &state),
     }
 }
 
+/// Register directories whose files may be exposed through `asset://`.
+/// The frontend calls this when it restores a workspace or opens a document;
+/// the file commands below also register defensively.
 #[tauri::command]
-fn read_file(path: String) -> Result<FileDocument, String> {
+fn register_asset_roots(
+    app: AppHandle,
+    state: State<'_, AssetRootState>,
+    paths: Vec<String>,
+) -> Result<(), String> {
+    for path in paths {
+        state.register(&app, Path::new(&path))?;
+    }
+    Ok(())
+}
+
+/// Validate a path from Write mode against the same roots used by the renderer.
+#[tauri::command]
+fn resolve_asset_url(
+    src: String,
+    base_dir: Option<String>,
+    state: State<'_, AssetRootState>,
+) -> Option<String> {
+    let dir = base_dir
+        .as_deref()
+        .map(Path::new)
+        .filter(|p| !p.as_os_str().is_empty());
+    markdown::resolve_allowed_image_path(&src, dir, &state)
+}
+
+#[tauri::command]
+fn read_file(
+    app: AppHandle,
+    state: State<'_, AssetRootState>,
+    path: String,
+) -> Result<FileDocument, String> {
     let file_path = Path::new(&path);
     let content = fs::read_to_string(file_path)
         .map_err(|err| format!("Could not read {}: {err}", file_path.display()))?;
@@ -76,6 +117,9 @@ fn read_file(path: String) -> Result<FileDocument, String> {
         .and_then(|n| n.to_str())
         .unwrap_or("untitled.md")
         .to_string();
+    // A file opened through this command is trusted: its directory becomes an
+    // asset root so relative images in the document render.
+    state.register_parent(&app, file_path);
 
     Ok(FileDocument {
         path,
@@ -130,6 +174,8 @@ fn write_file(
 
 #[tauri::command]
 fn create_file(
+    app: AppHandle,
+    asset_state: State<'_, AssetRootState>,
     path: String,
     content: String,
     state: State<'_, FileWatcherState>,
@@ -144,7 +190,8 @@ fn create_file(
     state.note_self_write(&path);
     write_file_inner(&path, &content)?;
     state.note_self_write(&path);
-    read_file(path)
+    asset_state.register_parent(&app, file_path);
+    read_file(app, asset_state, path)
 }
 
 /// A high bound only guards against directory cycles; normal workspaces are
@@ -197,11 +244,17 @@ fn collect_entries(dir: &Path, depth: usize) -> Vec<WorkspaceEntry> {
 }
 
 #[tauri::command]
-fn list_workspace_files(root: String) -> Result<Vec<WorkspaceEntry>, String> {
+fn list_workspace_files(
+    app: AppHandle,
+    asset_state: State<'_, AssetRootState>,
+    root: String,
+) -> Result<Vec<WorkspaceEntry>, String> {
     let root_path = Path::new(&root);
     if !root_path.exists() {
         return Err(format!("Workspace path does not exist: {root}"));
     }
+    // Opening a workspace makes its images available to the asset protocol.
+    let _ = asset_state.register(&app, root_path);
     Ok(collect_entries(root_path, 0))
 }
 
@@ -329,6 +382,12 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             let cwd_path = PathBuf::from(&cwd);
             let target = parse_launch_args(&argv, &cwd_path);
+            if let (Some(path), Some(assets)) = (
+                target.path.as_deref(),
+                app.try_state::<AssetRootState>(),
+            ) {
+                assets.register_parent(app, Path::new(path));
+            }
             if target.kind == launch::LaunchKind::QuickLook {
                 quicklook::maybe_open_from_launch(app, &target);
                 return;
@@ -354,8 +413,15 @@ pub fn run() {
         .manage(LaunchState::new(initial_launch.clone()))
         .manage(FileWatcherState::default())
         .manage(QuickLookState::default())
+        .manage(AssetRootState::default())
         .setup(move |app| {
             let handle = app.handle().clone();
+            if let (Ok(resource_dir), Some(assets)) = (
+                handle.path().resource_dir(),
+                handle.try_state::<AssetRootState>(),
+            ) {
+                let _ = assets.register(&handle, &resource_dir);
+            }
             error_log::init_error_log(&handle);
             fit_main_window_to_work_area(&handle);
             quicklook::maybe_open_from_launch(&handle, &initial_launch);
@@ -364,6 +430,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             render_markdown,
+            register_asset_roots,
+            resolve_asset_url,
             read_file,
             write_file,
             create_file,
