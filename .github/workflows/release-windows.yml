@@ -53,6 +53,24 @@ jobs:
         env:
           CI: true
 
+      - name: Verify offline WebView2 installer
+        shell: pwsh
+        run: |
+          $config = Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json
+          $mode = $config.bundle.windows.webviewInstallMode.type
+          if ($mode -ne 'offlineInstaller') {
+            throw "Expected bundle.windows.webviewInstallMode.type = 'offlineInstaller', got '$mode'"
+          }
+          $exe = Get-ChildItem -Path src-tauri/target/release/bundle/nsis -Filter '*-setup.exe' -File |
+            Sort-Object Length -Descending |
+            Select-Object -First 1
+          if (-not $exe) { throw 'No NSIS installer was produced' }
+          $minBytes = 120MB
+          if ($exe.Length -lt $minBytes) {
+            throw "Installer $($exe.Name) is $($exe.Length) bytes; expected at least $minBytes bytes for an embedded offline WebView2 runtime"
+          }
+          Write-Host "Verified offline WebView2 installer: $($exe.Name) ($($exe.Length) bytes)"
+
       - name: Locate installer
         id: installer
         shell: pwsh
