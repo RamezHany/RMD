@@ -1,3 +1,4 @@
+use crate::asset_scope::AssetRootState;
 use ammonia::Builder;
 use pulldown_cmark::{
     html, BlockQuoteKind, CodeBlockKind, CowStr, Event, HeadingLevel, Options, Parser, Tag, TagEnd,
@@ -129,32 +130,78 @@ fn normalize_asset_path(value: &str) -> String {
     value.to_string()
 }
 
+#[allow(dead_code)] // kept for the asset-path tests
 fn canonicalize_for_asset(path: &Path) -> PathBuf {
     let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     PathBuf::from(normalize_asset_path(&canonical.to_string_lossy()))
 }
 
+/// UNC paths can trigger outbound SMB traffic on Windows, so they are never
+/// exposed to the asset protocol. `\\?\UNC\` is the canonical form returned by
+/// `std::fs::canonicalize` on Windows.
+fn is_unc(src: &str) -> bool {
+    let trimmed = src.trim_start();
+    if trimmed.to_ascii_lowercase().starts_with(r"\\?\unc\") {
+        return true;
+    }
+    // `\\?\C:\...` is a verbatim *local* path returned by canonicalize on
+    // Windows, not a network share. Only bare `\\host\share` is UNC.
+    if trimmed.starts_with(r"\\?\") {
+        return false;
+    }
+    trimmed.starts_with(r"\\")
+}
+
+fn is_drive_absolute(src: &str) -> bool {
+    let bytes = src.as_bytes();
+    bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && (bytes[2] == b'\\' || bytes[2] == b'/')
+}
+
 /// Resolve a local image source to an absolute path for Tauri's asset protocol.
-/// Returns `None` when the source is remote or unsafe and must not be rendered.
-fn resolve_image_src(src: &str, base_dir: Option<&Path>) -> Option<String> {
+/// Returns `None` when the source is remote, unsafe, or outside the runtime
+/// asset roots, in which case the renderer must show the `[alt]` badge instead.
+fn resolve_image_src(
+    src: &str,
+    base_dir: Option<&Path>,
+    roots: &AssetRootState,
+) -> Option<String> {
     let trimmed = src.trim();
-    if is_blocked_image_src(trimmed) {
+    if is_blocked_image_src(trimmed) || is_unc(trimmed) {
         return None;
     }
     let lower = trimmed.to_ascii_lowercase();
-    // Inline images and local protocols need no filesystem resolution.
-    if lower.starts_with("data:image/") || lower.starts_with("asset:") || lower.starts_with("blob:") {
+    if lower.starts_with("data:image/") {
         return Some(trimmed.to_string());
     }
-    let Some(base) = base_dir else {
-        return Some(trimmed.to_string());
-    };
-    let joined = if Path::new(trimmed).is_absolute() {
+    // Raw asset:/blob: URLs from a document are not trusted.
+    if lower.starts_with("asset:") || lower.starts_with("blob:") {
+        return None;
+    }
+    let joined = if is_drive_absolute(trimmed) || Path::new(trimmed).is_absolute() {
         PathBuf::from(trimmed)
     } else {
-        base.join(trimmed)
+        base_dir?.join(trimmed)
     };
-    Some(canonicalize_for_asset(&joined).to_string_lossy().into_owned())
+    let canonical = joined.canonicalize().ok()?;
+    if is_unc(&canonical.to_string_lossy()) || !roots.is_allowed(&canonical) {
+        return None;
+    }
+    Some(PathBuf::from(normalize_asset_path(&canonical.to_string_lossy()))
+        .to_string_lossy()
+        .into_owned())
+}
+
+/// Validate a path coming from the frontend (Write mode) against the same
+/// runtime roots. Returns `None` for anything that must not become an asset URL.
+pub fn resolve_allowed_image_path(
+    src: &str,
+    base_dir: Option<&Path>,
+    roots: &AssetRootState,
+) -> Option<String> {
+    resolve_image_src(src, base_dir, roots)
 }
 
 fn highlight_code(lang: &str, code: &str) -> String {
@@ -309,6 +356,16 @@ pub fn render_markdown_to_html_with_base(
     source: &str,
     base_dir: Option<&Path>,
 ) -> RenderedMarkdown {
+    render_markdown_to_html_with_base_and_roots(source, base_dir, &AssetRootState::default())
+}
+
+/// Render with an explicit runtime asset allow-list. Used by the IPC command so
+/// only directories registered when documents/workspaces opened can be read.
+pub fn render_markdown_to_html_with_base_and_roots(
+    source: &str,
+    base_dir: Option<&Path>,
+    roots: &AssetRootState,
+) -> RenderedMarkdown {
     let mut options = Options::empty();
     options.insert(Options::ENABLE_TABLES);
     options.insert(Options::ENABLE_FOOTNOTES);
@@ -339,7 +396,7 @@ pub fn render_markdown_to_html_with_base(
                 dest_url,
                 title,
                 id,
-            }) => match resolve_image_src(&dest_url, base_dir) {
+            }) => match resolve_image_src(&dest_url, base_dir, roots) {
                 Some(resolved) => Event::Start(Tag::Image {
                     link_type,
                     dest_url: CowStr::from(resolved),
@@ -494,13 +551,26 @@ pub fn render_markdown_to_html_with_base(
 
 /// Render only the first `max_lines` lines. Large files otherwise create tens of
 /// thousands of preview DOM nodes, which costs seconds of layout and ~GB of memory.
-pub fn render_markdown_chunk(source: &str, base_dir: Option<&Path>, max_lines: usize) -> RenderedMarkdown {
+pub fn render_markdown_chunk(
+    source: &str,
+    base_dir: Option<&Path>,
+    max_lines: usize,
+) -> RenderedMarkdown {
+    render_markdown_chunk_with_roots(source, base_dir, max_lines, &AssetRootState::default())
+}
+
+pub fn render_markdown_chunk_with_roots(
+    source: &str,
+    base_dir: Option<&Path>,
+    max_lines: usize,
+    roots: &AssetRootState,
+) -> RenderedMarkdown {
     let total_lines = source.lines().count().max(1);
     if total_lines <= max_lines {
-        return render_markdown_to_html_with_base(source, base_dir);
+        return render_markdown_to_html_with_base_and_roots(source, base_dir, roots);
     }
     let prefix: String = source.lines().take(max_lines).collect::<Vec<_>>().join("\n");
-    let mut rendered = render_markdown_to_html_with_base(&prefix, base_dir);
+    let mut rendered = render_markdown_to_html_with_base_and_roots(&prefix, base_dir, roots);
     rendered.truncated = true;
     rendered.total_lines = total_lines;
     rendered.rendered_lines = max_lines;
@@ -510,9 +580,12 @@ pub fn render_markdown_chunk(source: &str, base_dir: Option<&Path>, max_lines: u
 #[cfg(test)]
 mod tests {
     use super::{
-        canonicalize_for_asset, normalize_asset_path, render_markdown_chunk,
-        render_markdown_to_html, render_markdown_to_html_with_base, resolve_image_src,
+        canonicalize_for_asset, is_unc, normalize_asset_path, render_markdown_chunk,
+        render_markdown_chunk_with_roots, render_markdown_to_html,
+        render_markdown_to_html_with_base, render_markdown_to_html_with_base_and_roots,
+        resolve_image_src,
     };
+    use crate::asset_scope::AssetRootState;
     use std::fs;
     use std::path::Path;
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -586,8 +659,13 @@ mod tests {
         fs::create_dir_all(dir.join("assets")).unwrap();
         let img = dir.join("assets/badge.svg");
         fs::write(&img, "<svg xmlns='http://www.w3.org/2000/svg'></svg>").unwrap();
-        let rendered =
-            render_markdown_to_html_with_base("![badge](./assets/badge.svg)\n", Some(&dir));
+        let roots = AssetRootState::default();
+        roots.roots.lock().unwrap().push(dir.canonicalize().unwrap());
+        let rendered = render_markdown_to_html_with_base_and_roots(
+            "![badge](./assets/badge.svg)\n",
+            Some(&dir),
+            &roots,
+        );
         let abs = img.canonicalize().unwrap();
         assert!(rendered.html.contains("badge.svg"));
         assert!(!rendered.html.contains("src=\"./assets"));
@@ -672,21 +750,22 @@ mod tests {
     #[test]
     fn inline_data_images_are_local_and_other_data_urls_are_blocked() {
         let inline = "data:image/png;base64,iVBORw0KGgo=";
-        assert_eq!(resolve_image_src(inline, None).as_deref(), Some(inline));
+        let roots = AssetRootState::default();
+        assert_eq!(resolve_image_src(inline, None, &roots).as_deref(), Some(inline));
         assert_eq!(
-            resolve_image_src(" DATA:IMAGE/PNG;BASE64,AAAA ", None).as_deref(),
+            resolve_image_src(" DATA:IMAGE/PNG;BASE64,AAAA ", None, &roots).as_deref(),
             Some("DATA:IMAGE/PNG;BASE64,AAAA")
         );
         assert_eq!(
-            resolve_image_src("data:text/html;base64,PHNjcmlwdD4=", None),
+            resolve_image_src("data:text/html;base64,PHNjcmlwdD4=", None, &roots),
             None
         );
-        assert_eq!(resolve_image_src("javascript:alert(1)", None), None);
-        assert_eq!(resolve_image_src("", None), None);
+        assert_eq!(resolve_image_src("javascript:alert(1)", None, &roots), None);
+        assert_eq!(resolve_image_src("", None, &roots), None);
     }
 
     #[test]
-    fn local_image_sources_still_resolve() {
+    fn local_image_sources_still_resolve_inside_registered_roots() {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
@@ -697,24 +776,88 @@ mod tests {
         fs::write(&img, "<svg xmlns='http://www.w3.org/2000/svg'></svg>").unwrap();
         let expected = canonicalize_for_asset(&img).to_string_lossy().into_owned();
 
+        let roots = AssetRootState::default();
+        roots.roots.lock().unwrap().push(dir.canonicalize().unwrap());
+
         assert_eq!(
-            resolve_image_src("./assets/badge.svg", Some(&dir)).as_deref(),
+            resolve_image_src("./assets/badge.svg", Some(&dir), &roots).as_deref(),
             Some(expected.as_str())
         );
         assert_eq!(
-            resolve_image_src("assets/badge.svg", Some(&dir)).as_deref(),
+            resolve_image_src("assets/badge.svg", Some(&dir), &roots).as_deref(),
             Some(expected.as_str())
         );
         assert_eq!(
-            resolve_image_src(&expected, Some(&dir)).as_deref(),
+            resolve_image_src(&expected, Some(&dir), &roots).as_deref(),
             Some(expected.as_str())
         );
-        // A Windows drive path is local, not a URL scheme.
+        // Relative images that walk out of the root are rejected.
         assert_eq!(
-            resolve_image_src(r"C:\notes\img.png", None).as_deref(),
-            Some(r"C:\notes\img.png")
+            resolve_image_src("../outside.png", Some(&dir.join("assets")), &roots),
+            None
         );
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn absolute_paths_outside_roots_are_rejected() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("rmd-img-outside-{nanos}"));
+        let sibling = std::env::temp_dir().join(format!("rmd-img-outside-sibling-{nanos}"));
+        fs::create_dir_all(&dir).unwrap();
+        fs::create_dir_all(&sibling).unwrap();
+        let outside = sibling.join("secret.png");
+        fs::write(&outside, b"png").unwrap();
+
+        let empty = AssetRootState::default();
+        assert_eq!(resolve_image_src(r"C:\notes\img.png", None, &empty), None);
+        assert_eq!(resolve_image_src("/etc/passwd", None, &empty), None);
+        assert_eq!(resolve_image_src("asset://localhost/secret", None, &empty), None);
+        assert_eq!(resolve_image_src("blob:secret", None, &empty), None);
+
+        let roots = AssetRootState::default();
+        roots.roots.lock().unwrap().push(dir.canonicalize().unwrap());
+        assert_eq!(resolve_image_src(&outside.to_string_lossy(), None, &roots), None);
+        assert_eq!(resolve_image_src("../sibling/secret.png", Some(&dir), &roots), None);
+
+        let _ = fs::remove_dir_all(dir);
+        let _ = fs::remove_dir_all(sibling);
+    }
+
+    #[test]
+    fn unc_paths_are_rejected() {
+        assert!(is_unc(r"\\host\share\secret.png"));
+        assert!(is_unc(r"\\?\UNC\server\share\img.png"));
+        let empty = AssetRootState::default();
+        assert_eq!(resolve_image_src(r"\\host\share\secret.png", None, &empty), None);
+        assert_eq!(resolve_image_src(r"\\?\UNC\server\share\img.png", None, &empty), None);
+    }
+
+    #[test]
+    fn hostile_images_render_as_badges() {
+        let rendered = render_markdown_to_html_with_base_and_roots(
+            "![x](C:\\Windows\\win.ini)\n\n![y](\\\\host\\share\\x.png)\n",
+            None,
+            &AssetRootState::default(),
+        );
+        assert!(rendered.html.contains("badge-fallback"));
+        assert!(!rendered.html.contains("<img"));
+    }
+
+    #[test]
+    fn chunk_renderer_uses_asset_roots() {
+        let source = "![x](/etc/passwd)\n".repeat(20);
+        let rendered = render_markdown_chunk_with_roots(
+            &source,
+            None,
+            10,
+            &AssetRootState::default(),
+        );
+        assert!(!rendered.html.contains("<img"));
+        assert!(rendered.html.contains("badge-fallback"));
     }
 
     #[test]

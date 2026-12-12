@@ -44,7 +44,7 @@ So I'm building it myself.
 - **Autosave** with an external-change conflict banner — if the file changes on disk while you edit, RMD tells you instead of silently overwriting. Closing with unsaved edits asks first, and read-only save failures offer Save As.
 - **Reading comforts** — table of contents, light/dark/System themes, collapsible sidebar, tab-size control, customizable keyboard shortcuts, in-editor find.
 - **Local-only error reporting** — panics and WebView errors go to a local log; a friendly error screen can copy diagnostics. Nothing is sent anywhere.
-- **Offline by default** — no accounts, no cloud, no telemetry. With update checks off (the default), the app makes **no runtime network calls**; the webview always enforces CSP `connect-src 'none'`. Your files never leave your machine.
+- **Offline by default** — no accounts, no cloud, no telemetry. With update checks off (the default), the app makes **no runtime network calls**; the webview always enforces CSP `connect-src 'none'`. Your files never leave your machine. Local images render through a runtime allow-list: only folders you open as a workspace or document may be read, so a Markdown file cannot expose arbitrary files or reach UNC shares.
 - **Fast and small** — a Rust core with a native webview; a 1 MB Markdown file opens and renders in under a second.
 
 ## Privacy and updates
