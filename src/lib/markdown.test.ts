@@ -132,4 +132,43 @@ describe("renderMarkdownOfflineFallback", () => {
       '<h1 id="same">Same</h1>\n<h1 id="same-1">Same</h1>'
     );
   });
+
+  it("uses the first info-string token as the language", () => {
+    const result = renderMarkdownOfflineFallback(
+      ["```rust title", "fn main() {}", "```"].join("\n")
+    );
+
+    expect(result.html).toContain(
+      '<pre><code class="language-rust">fn main() {}</code></pre>'
+    );
+  });
+
+  it("renders four-backtick fences containing three-backtick lines", () => {
+    const result = renderMarkdownOfflineFallback(
+      ["````", "```", "fn main() {}", "```", "````"].join("\n")
+    );
+
+    expect(result.html).toContain(
+      "<pre><code>```\nfn main() {}\n```</code></pre>"
+    );
+    expect(result.html).not.toContain("<p>");
+  });
+
+  it("returns promptly for an unterminated widened fence", () => {
+    const result = renderMarkdownOfflineFallback(
+      ["````rust", "code", "```"].join("\n")
+    );
+
+    expect(result.html).toContain(
+      '<pre><code class="language-rust">code\n```</code></pre>'
+    );
+  });
+
+  it("does not hang on a fence-shaped line rejected by the fence regex", () => {
+    const result = renderMarkdownOfflineFallback(
+      ["``` rust", "plain text"].join("\n")
+    );
+
+    expect(result.html).toBe("<p>``` rust plain text</p>");
+  });
 });
