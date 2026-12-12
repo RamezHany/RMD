@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, message } from "@tauri-apps/plugin-dialog";
 import { isTauriRuntime } from "./runtime";
+import { logWebviewError } from "./shell";
 
 export async function getCurrentWindowLabel(): Promise<string> {
   if (!isTauriRuntime()) return "main";
@@ -97,15 +98,32 @@ export async function listenForWindowCloseRequest(
   return getCurrentWindow().onCloseRequested(onRequest);
 }
 
+/**
+ * Surface a failed window IPC call without leaving the caller's promise rejected.
+ * Logging is local-only; the native dialog makes the failure visible to the user.
+ */
+function reportWindowActionFailure(action: string, error: unknown): void {
+  const detail = error instanceof Error ? error.message : String(error);
+  void logWebviewError(`Window ${action} failed: ${detail}`, "window");
+  void message(`Could not ${action} the window.\n${detail}`, {
+    title: "Window action failed",
+    kind: "error",
+  }).catch(() => undefined);
+}
+
 /** Finish a close request after the prompt. Hidden windows keep the tray app alive. */
 export async function finishWindowClose(hideInsteadOfExit: boolean): Promise<void> {
   if (!isTauriRuntime()) return;
-  const win = getCurrentWindow();
-  if (hideInsteadOfExit) {
-    await win.hide();
-    return;
+  try {
+    const win = getCurrentWindow();
+    if (hideInsteadOfExit) {
+      await win.hide();
+      return;
+    }
+    await win.destroy();
+  } catch (error) {
+    reportWindowActionFailure(hideInsteadOfExit ? "hide" : "close", error);
   }
-  await win.destroy();
 }
 
 export async function listenForNativeFileDrops(
@@ -207,13 +225,17 @@ export async function performWindowAction(action: "minimize" | "maximize" | "clo
   if (!isTauriRuntime()) {
     return;
   }
-  const win = getCurrentWindow();
-  if (action === "minimize") {
-    await win.minimize();
-  } else if (action === "maximize") {
-    await win.toggleMaximize();
-  } else {
-    await win.close();
+  try {
+    const win = getCurrentWindow();
+    if (action === "minimize") {
+      await win.minimize();
+    } else if (action === "maximize") {
+      await win.toggleMaximize();
+    } else {
+      await win.close();
+    }
+  } catch (error) {
+    reportWindowActionFailure(action, error);
   }
 }
 
