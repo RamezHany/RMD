@@ -85,19 +85,24 @@ export function renderMarkdownOfflineFallback(source: string): RenderedMarkdown 
 
   let i = 0;
   while (i < lines.length) {
+    const start = i;
     const line = lines[i];
 
-    // Fenced code block
-    const fenceMatch = line.match(/^```(\w*)\s*$/);
+    // Fenced code block (a closing fence must be at least as long as the opener)
+    const fenceMatch = line.match(/^(`{3,})(\w[^`]*)?\s*$/);
     if (fenceMatch) {
-      const lang = fenceMatch[1] || "";
+      const fenceLength = fenceMatch[1].length;
+      const info = fenceMatch[2] || "";
+      const lang = info.trim().split(/\s+/)[0] || "";
+      const closingFence = new RegExp("^`{" + fenceLength + ",}\\s*$");
       const codeLines: string[] = [];
       i += 1;
-      while (i < lines.length && !lines[i].match(/^```\s*$/)) {
+      while (i < lines.length && !closingFence.test(lines[i])) {
         codeLines.push(escapeHtml(lines[i]));
         i += 1;
       }
-      i += 1;
+      // Only consume a closing fence when one was actually found.
+      if (i < lines.length) i += 1;
       htmlParts.push(
         `<pre><code${lang ? ` class="language-${escapeHtml(lang)}"` : ""}>${codeLines.join("\n")}</code></pre>`
       );
@@ -200,8 +205,10 @@ export function renderMarkdownOfflineFallback(source: string): RenderedMarkdown 
       continue;
     }
 
-    // Paragraph
-    const paraLines: string[] = [];
+    // Paragraph — always consume the current line, even if it looks like a
+    // block opener that the corresponding block parser did not recognize.
+    const paraLines: string[] = [formatInline(lines[i])];
+    i += 1;
     while (
       i < lines.length &&
       lines[i].trim() !== "" &&
@@ -211,6 +218,9 @@ export function renderMarkdownOfflineFallback(source: string): RenderedMarkdown 
       i += 1;
     }
     htmlParts.push(`<p>${paraLines.join(" ")}</p>`);
+
+    // Defence in depth: no block may leave the cursor where it started.
+    if (i === start) i += 1;
   }
 
   const wordCount = source.trim() ? source.trim().split(/\s+/).length : 0;
