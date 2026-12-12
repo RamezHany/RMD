@@ -7,7 +7,7 @@ A release is not complete until every item below is done. The release workflow r
 3. **GitHub Pages changelog** — run `node scripts/generate-changelog.mjs` from the repository root and commit the generated `docs/changelog/index.html`. The Pages workflow regenerates it from `CHANGELOG.md` on every push to `main`, so the site cannot drift from the repository.
 4. **Gates** — `npm run build`, `npx tsc --noEmit` and `cargo check` must pass.
 5. **Version** — bump `tauri.conf.json`, `Cargo.toml` and `package.json` together; commit and merge to `main`.
-6. **Release** — push the `vX.Y.Z` tag (or dispatch `release-windows.yml` with that tag). The workflow builds the Windows NSIS installer and the Linux `.deb` + AppImage and attaches all three to the GitHub release.
+6. **Release** — push the `vX.Y.Z` tag (or dispatch `release-windows.yml` and `release-linux.yml` with that tag). The Windows workflow builds the NSIS installer and the Linux workflow builds the `.deb` + AppImage; both attach their assets to the same GitHub release.
 7. **Verify** — open the release page and confirm the `.exe`, `.deb`, and `.AppImage` assets are listed with nonzero size.
 
 Guarantees to restate in every changelog entry: no AI features, no runtime network calls, and no design changes outside the release scope.
