@@ -51,10 +51,25 @@ jobs:
         working-directory: src-tauri
         run: cargo build --release
 
+  advisory-check:
+    name: Rust advisory check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Audit Rust dependencies
+        uses: rustsec/audit-check@v2.0.0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          working-directory: src-tauri
+          # Comma-separated: audit-check splits this input on commas, not newlines.
+          # Exactly the six accepted informational advisories listed in docs/dependency-advisories.md.
+          ignore: RUSTSEC-2025-0141,RUSTSEC-2026-0543,RUSTSEC-2024-0320,RUSTSEC-2026-0371,RUSTSEC-2026-0370,RUSTSEC-2026-0372
+
   tauri-package:
     name: Tauri package (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    needs: [frontend, rust]
+    needs: [frontend, rust, advisory-check]
     strategy:
       fail-fast: false
       matrix:

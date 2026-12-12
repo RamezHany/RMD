@@ -1,0 +1,77 @@
+name: Dependency refresh
+
+on:
+  schedule:
+    # Weekly, Mondays at 05:17 UTC.
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh-lockfiles:
+    name: Refresh lockfiles
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux WebKit deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: Update frontend lockfile
+        run: npm update
+      - name: Update Rust lockfile
+        working-directory: src-tauri
+        run: cargo update
+
+      # Pull requests created with GITHUB_TOKEN do not trigger other workflows
+      # (including CI), so the same frontend and Rust checks from ci.yml are
+      # run here, before the PR is opened.
+      - name: Lint frontend
+        run: npm run lint
+      - name: Type-check frontend
+        run: npx tsc --noEmit
+      - name: Test frontend
+        run: npm test
+      - name: Build frontend
+        run: npm run build
+      - name: Cargo test
+        working-directory: src-tauri
+        run: cargo test
+      - name: Cargo build (release check)
+        working-directory: src-tauri
+        run: cargo build --release
+
+      - name: Open lockfile refresh PR
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          add-paths: |
+            package-lock.json
+            src-tauri/Cargo.lock
+          branch: deps/weekly-lockfile-refresh
+          delete-branch: true
+          commit-message: "chore(deps): refresh npm and Cargo lockfiles"
+          title: "chore(deps): weekly lockfile refresh"
+          body: |
+            Automated weekly refresh of `package-lock.json` and `src-tauri/Cargo.lock`.
+
+            Frontend (`npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`)
+            and Rust (`cargo test`, `cargo build --release`) checks passed in the
+            workflow that created this PR. Review any new RUSTSEC advisories in CI
+            and update `docs/dependency-advisories.md` if an accepted advisory is
+            resolved or a new one needs an owner/risk decision.

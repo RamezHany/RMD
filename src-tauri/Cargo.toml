@@ -25,7 +25,7 @@ LegalTrademarks = "RMD is a trademark of Ramez Hany (Syncode)."
 [dependencies]
 tauri = { version = "2", features = ["protocol-asset", "tray-icon"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = "1.0.157"
 pulldown-cmark = "0.12"
 ammonia = "4"
 notify = "6"
