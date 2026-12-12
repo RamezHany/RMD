@@ -169,9 +169,10 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
     onSelectionUpdate: ({ editor: ed }) => {
       refreshMarkState(ed);
     },
-    onTransaction: ({ editor: ed }) => {
-      refreshMarkState(ed);
-      rewriteRelativeImageSources(ed.view.dom);
+    onTransaction: ({ editor: ed, transaction }) => {
+      // #171: don't run DOM work for selection-only or highlight transactions.
+      // Image sources are rewritten by the effect below when content settles.
+      if (transaction.docChanged) refreshMarkState(ed);
     },
   });
 

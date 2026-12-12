@@ -2,6 +2,7 @@ import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import type { Transaction } from "@tiptap/pm/state";
 import hljs from "highlight.js/lib/core";
 import javascript from "highlight.js/lib/languages/javascript";
 import typescript from "highlight.js/lib/languages/typescript";
@@ -56,9 +57,24 @@ interface Token {
   className: string;
 }
 
+interface Range {
+  from: number;
+  to: number;
+}
+
+// #171: tokenization (hljs + DOMParser) is by far the most expensive part of
+// highlighting. Cache it by (language, code) so an untouched code block is
+// never re-highlighted when the user types in another block.
+const tokenCache = new Map<string, Token[]>();
+const TOKEN_CACHE_LIMIT = 256;
+
+function resolveLanguage(language: string | null | undefined): string {
+  return language ? LANGUAGES[language.toLowerCase()] ?? language.toLowerCase() : "";
+}
+
 /** Convert highlighted HTML back into plain-text offsets for ProseMirror decorations. */
 function highlightTokens(code: string, language: string | null | undefined): Token[] {
-  const resolved = language ? LANGUAGES[language.toLowerCase()] ?? language.toLowerCase() : "";
+  const resolved = resolveLanguage(language);
   if (!resolved || !hljs.getLanguage(resolved)) return [];
   let html: string;
   try {
@@ -93,23 +109,62 @@ function highlightTokens(code: string, language: string | null | undefined): Tok
   return tokens;
 }
 
+function getTokens(code: string, language: string | null | undefined): Token[] {
+  const key = `${resolveLanguage(language)}\u0000${code}`;
+  const cached = tokenCache.get(key);
+  if (cached) return cached;
+  const tokens = highlightTokens(code, language);
+  if (tokenCache.size >= TOKEN_CACHE_LIMIT) {
+    const oldest = tokenCache.keys().next().value;
+    if (oldest !== undefined) tokenCache.delete(oldest);
+  }
+  tokenCache.set(key, tokens);
+  return tokens;
+}
+
+function pushBlockDecorations(
+  decorations: Decoration[],
+  pos: number,
+  node: ProseMirrorNode
+): void {
+  if (node.type.name !== "codeBlock") return;
+  const start = pos + 1;
+  const end = start + node.content.size;
+  const language = node.attrs.language as string | null | undefined;
+  for (const token of getTokens(node.textContent, language)) {
+    const from = start + token.from;
+    const to = Math.min(end, start + token.to);
+    if (to > from) {
+      decorations.push(Decoration.inline(from, to, { class: token.className }));
+    }
+  }
+}
+
 function buildDecorations(doc: ProseMirrorNode): DecorationSet {
   const decorations: Decoration[] = [];
-  doc.descendants((node, pos) => {
-    if (node.type.name !== "codeBlock") return;
-    const start = pos + 1;
-    const end = start + node.content.size;
-    const language = node.attrs.language as string | null | undefined;
-    for (const token of highlightTokens(node.textContent, language)) {
-      const from = start + token.from;
-      const to = Math.min(end, start + token.to);
-      if (to > from) {
-        decorations.push(Decoration.inline(from, to, { class: token.className }));
-      }
-    }
-  });
+  doc.descendants((node, pos) => pushBlockDecorations(decorations, pos, node));
   return DecorationSet.create(doc, decorations);
 }
+
+/**
+ * Ranges of the resulting document that a transaction actually changed.
+ * Positions from each step are mapped through the remaining steps so they
+ * refer to the final document.
+ */
+export function changedRanges(tr: Transaction): Range[] {
+  const ranges: Range[] = [];
+  tr.steps.forEach((step, index) => {
+    const remaining = tr.mapping.slice(index + 1);
+    step.getMap().forEach((_oldStart, _oldEnd, newStart, newEnd) => {
+      const from = remaining.map(newStart, -1);
+      const to = remaining.map(newEnd, 1);
+      if (to > from) ranges.push({ from, to });
+    });
+  });
+  return ranges;
+}
+
+const overlaps = (a: Range, b: Range) => a.from < b.to && a.to > b.from;
 
 const highlightKey = new PluginKey<DecorationSet>("rmdCodeHighlight");
 
@@ -123,8 +178,36 @@ export const CodeHighlight = Extension.create({
         key: highlightKey,
         state: {
           init: (_config, state) => buildDecorations(state.doc),
-          apply: (transaction, previous) =>
-            transaction.docChanged ? buildDecorations(transaction.doc) : previous,
+          apply: (tr, previous) => {
+            if (!tr.docChanged) return previous;
+
+            // #171: map the existing decorations instead of rebuilding them.
+            // Only code blocks touched by this transaction are re-tokenized.
+            const mapped = previous.map(tr.mapping, tr.doc);
+            const changes = changedRanges(tr);
+            // An attribute-only change (e.g. language) has no mapped range.
+            if (changes.length === 0) return buildDecorations(tr.doc);
+
+            const affected: Array<Range & { decorations: Decoration[] }> = [];
+            tr.doc.descendants((node, pos) => {
+              const range = { from: pos, to: pos + node.nodeSize };
+              if (!changes.some((change) => overlaps(change, range))) return;
+              const decorations: Decoration[] = [];
+              pushBlockDecorations(decorations, pos, node);
+              affected.push({ ...range, decorations });
+            });
+            if (affected.length === 0) return mapped;
+
+            const stale = mapped
+              .find()
+              .filter((decoration) =>
+                affected.some(
+                  (range) => decoration.from >= range.from && decoration.to <= range.to
+                )
+              );
+            const next = stale.length > 0 ? mapped.remove(stale) : mapped;
+            return next.add(tr.doc, affected.flatMap((range) => range.decorations));
+          },
         },
         props: {
           decorations: (state) => highlightKey.getState(state) ?? null,
