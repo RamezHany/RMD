@@ -1,3 +1,4 @@
+use crate::path_policy::{resolve_existing, PathPolicyState};
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -167,14 +168,14 @@ fn emit_event(app: &AppHandle, shared: &WatcherShared, kind: WatcherEventKind, p
 pub fn watch_files(
     app: AppHandle,
     state: &FileWatcherState,
+    policy: &PathPolicyState,
     paths: Vec<String>,
 ) -> Result<(), String> {
     let unique: HashSet<PathBuf> = paths
         .into_iter()
         .filter(|p| !p.is_empty())
         .filter(|p| !p.starts_with("sample://") && !p.starts_with("untitled://"))
-        .map(PathBuf::from)
-        .filter(|p| p.exists())
+        .filter_map(|p| resolve_existing(&p, policy).ok())
         .collect();
 
     {

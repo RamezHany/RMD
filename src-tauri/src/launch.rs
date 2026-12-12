@@ -1,6 +1,6 @@
 use serde::Serialize;
 use std::env;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -85,7 +85,22 @@ pub fn parse_launch_args(args: &[String], cwd: &Path) -> LaunchTarget {
         return LaunchTarget::none();
     };
 
-    let path = resolve_path(&raw, cwd);
+    let path = match resolve_path(&raw, cwd) {
+        Ok(path) => path,
+        Err(error) => {
+            return LaunchTarget {
+                kind: if quick_look {
+                    LaunchKind::QuickLook
+                } else {
+                    LaunchKind::File
+                },
+                path: Some(raw),
+                exists: false,
+                error: Some(error),
+                quick_look,
+            };
+        }
+    };
     let path_str = path.to_string_lossy().to_string();
 
     if !path.exists() {
@@ -131,13 +146,34 @@ pub fn parse_env_launch_args() -> LaunchTarget {
     parse_launch_args(&args, &cwd)
 }
 
-fn resolve_path(raw: &str, cwd: &Path) -> PathBuf {
+/// Resolve a CLI path without ever climbing above its base directory. CLI
+/// arguments are trusted as identifiers, but `../../secret` must still be
+/// rejected rather than silently normalized into an unrelated location.
+fn resolve_path(raw: &str, cwd: &Path) -> Result<PathBuf, String> {
     let candidate = PathBuf::from(raw);
-    if candidate.is_absolute() {
-        candidate
+    let absolute = candidate.is_absolute();
+    let base = if absolute {
+        PathBuf::new()
     } else {
-        cwd.join(candidate)
+        cwd.to_path_buf()
+    };
+    let mut resolved = base.clone();
+    for component in candidate.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !resolved.pop() {
+                    return Err(format!("Path escapes its base directory: {raw}"));
+                }
+                if !absolute && !resolved.starts_with(&base) {
+                    return Err(format!("Path escapes the working directory: {raw}"));
+                }
+            }
+            Component::Normal(part) => resolved.push(part),
+            Component::RootDir | Component::Prefix(_) => resolved.push(component.as_os_str()),
+        }
     }
+    Ok(resolved)
 }
 
 #[cfg(test)]
@@ -269,6 +305,29 @@ mod tests {
         assert_eq!(failed.error.as_deref(), Some("Could not open Quick Look"));
         assert!(failed.quick_look);
         assert!(target.error.is_none());
+    }
+
+    #[test]
+    fn rejects_dotdot_escape_from_cwd() {
+        let cwd = std::env::temp_dir().join(format!(
+            "rmd-launch-cwd-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(cwd.join("docs")).unwrap();
+
+        let args = vec!["rmd".into(), "../secret.md".into()];
+        let target = parse_launch_args(&args, &cwd);
+        assert!(!target.exists);
+        assert!(target.error.as_deref().is_some_and(|e| e.contains("escapes")));
+
+        // A `..` that stays inside the launch directory is still fine.
+        let args = vec!["rmd".into(), "docs/../README.md".into()];
+        let target = parse_launch_args(&args, &cwd);
+        assert_eq!(target.path.as_deref(), Some(cwd.join("README.md").to_str().unwrap()));
+        let _ = fs::remove_dir_all(cwd);
     }
 
     #[test]

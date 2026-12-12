@@ -4,6 +4,7 @@ mod error_log;
 mod launch;
 pub mod markdown;
 mod os_integration;
+mod path_policy;
 mod quicklook;
 mod settings;
 mod updates;
@@ -17,6 +18,7 @@ use markdown::{
     render_markdown_chunk_with_roots, render_markdown_to_html_with_base_and_roots,
     RenderedMarkdown,
 };
+use path_policy::PathPolicyState;
 use quicklook::QuickLookState;
 use serde::Serialize;
 use std::fs::{self, OpenOptions};
@@ -180,10 +182,13 @@ fn resolve_asset_url(
 #[tauri::command]
 fn read_file(
     app: AppHandle,
-    state: State<'_, AssetRootState>,
+    asset_state: State<'_, AssetRootState>,
+    policy: State<'_, PathPolicyState>,
     path: String,
 ) -> Result<FileDocument, String> {
-    let file_path = Path::new(&path);
+    // IPC paths are untrusted: canonicalize and scope before touching disk.
+    let allowed = path_policy::resolve_opened_file(&path, &policy)?;
+    let file_path = allowed.as_path();
     let content = fs::read_to_string(file_path)
         .map_err(|err| format!("Could not read {}: {err}", file_path.display()))?;
     let metadata = fs::metadata(file_path)
@@ -195,7 +200,7 @@ fn read_file(
         .to_string();
     // A file opened through this command is trusted: its directory becomes an
     // asset root so relative images in the document render.
-    state.register_parent(&app, file_path);
+    asset_state.register_parent(&app, file_path);
     let read_only = read_only_for(file_path, &metadata);
 
     Ok(FileDocument {
@@ -227,12 +232,17 @@ fn write_file(
     path: String,
     content: String,
     state: State<'_, FileWatcherState>,
+    policy: State<'_, PathPolicyState>,
 ) -> Result<(), String> {
+    // Resolve before any write or self-write suppression: an out-of-scope path
+    // must never reach the filesystem.
+    let allowed = path_policy::resolve_for_write(&path, &policy)?;
+    let allowed_str = allowed.to_string_lossy().into_owned();
     // Mark before the write too: notify can deliver the rename/delete event
     // before the command returns to the frontend.
-    state.note_self_write(&path);
-    write_file_inner(&path, &content)?;
-    state.note_self_write(&path);
+    state.note_self_write(&allowed_str);
+    write_file_inner(&allowed_str, &content)?;
+    state.note_self_write(&allowed_str);
     Ok(())
 }
 
@@ -243,26 +253,36 @@ fn create_file(
     path: String,
     content: String,
     state: State<'_, FileWatcherState>,
+    policy: State<'_, PathPolicyState>,
 ) -> Result<FileDocument, String> {
-    let file_path = Path::new(&path);
+    let allowed = path_policy::resolve_opened_for_write(&path, &policy)?;
+    let file_path = allowed.as_path();
     if let Some(parent) = file_path.parent() {
         if !parent.as_os_str().is_empty() && !parent.exists() {
             fs::create_dir_all(parent)
                 .map_err(|err| save_error(&path, &err))?;
         }
     }
-    state.note_self_write(&path);
-    write_file_inner(&path, &content)?;
-    state.note_self_write(&path);
+    let allowed_str = allowed.to_string_lossy().into_owned();
+    state.note_self_write(&allowed_str);
+    write_file_inner(&allowed_str, &content)?;
+    state.note_self_write(&allowed_str);
     asset_state.register_parent(&app, file_path);
-    read_file(app, asset_state, path)
+    read_file(app, asset_state, policy, path)
 }
 
 /// A high bound only guards against directory cycles; normal workspaces are
 /// walked to their full depth.
 const MAX_TREE_DEPTH: usize = 32;
 
+#[cfg(test)]
 fn collect_entries(dir: &Path, depth: usize) -> Vec<WorkspaceEntry> {
+    collect_entries_within(dir, dir, depth)
+}
+
+/// `root` is the canonical workspace root; a symlinked directory that resolves
+/// outside of it is skipped so a workspace tree cannot leak other files.
+fn collect_entries_within(dir: &Path, root: &Path, depth: usize) -> Vec<WorkspaceEntry> {
     if depth > MAX_TREE_DEPTH {
         return Vec::new();
     }
@@ -278,6 +298,17 @@ fn collect_entries(dir: &Path, depth: usize) -> Vec<WorkspaceEntry> {
             if name.starts_with('.') || name == "node_modules" || name == "target" {
                 return None;
             }
+            let is_symlink = fs::symlink_metadata(&path)
+                .map(|metadata| metadata.file_type().is_symlink())
+                .unwrap_or(false);
+            if is_symlink {
+                let Ok(target) = fs::canonicalize(&path) else {
+                    return None;
+                };
+                if !path_policy::normalize_canonical(target).starts_with(root) {
+                    return None;
+                }
+            }
             let is_dir = path.is_dir();
             if !is_dir {
                 let is_md = path
@@ -290,7 +321,7 @@ fn collect_entries(dir: &Path, depth: usize) -> Vec<WorkspaceEntry> {
                 }
             }
             let children = if is_dir {
-                collect_entries(&path, depth + 1)
+                collect_entries_within(&path, root, depth + 1)
             } else {
                 Vec::new()
             };
@@ -312,6 +343,7 @@ fn list_workspace_files(
     app: AppHandle,
     asset_state: State<'_, AssetRootState>,
     root: String,
+    policy: State<'_, PathPolicyState>,
 ) -> Result<Vec<WorkspaceEntry>, String> {
     let root_path = Path::new(&root);
     if !root_path.exists() {
@@ -319,16 +351,21 @@ fn list_workspace_files(
     }
     // Opening a workspace makes its images available to the asset protocol.
     let _ = asset_state.register(&app, root_path);
-    Ok(collect_entries(root_path, 0))
+    // Opening a folder establishes the workspace root. Resolve it through the
+    // same policy so an unregistered/traversing root cannot be listed.
+    let registered = policy.set_workspace_root(root_path)?;
+    let allowed = path_policy::resolve_existing(&root, &policy)?;
+    Ok(collect_entries_within(&allowed, &registered, 0))
 }
 
 #[tauri::command]
 fn watch_open_files(
     app: AppHandle,
     state: State<'_, FileWatcherState>,
+    policy: State<'_, PathPolicyState>,
     paths: Vec<String>,
 ) -> Result<(), String> {
-    watch_files(app, &state, paths)
+    watch_files(app, &state, &policy, paths)
 }
 
 #[tauri::command]
@@ -439,6 +476,42 @@ fn snap_window(app: AppHandle, zone: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Register a document that the native dialog/CLI has just handed to the app.
+/// The frontend calls this before reading or saving a path outside the
+/// workspace root. This is an entry point, not a scope check: `resolve_*`
+/// commands still canonicalize and verify every path before using it.
+#[tauri::command]
+fn register_opened_file(path: String, policy: State<'_, PathPolicyState>) -> Result<(), String> {
+    let cwd = std::env::current_dir().map_err(|err| err.to_string())?;
+    let resolved = path_policy::resolve_for_launch(&path, &cwd)?;
+    policy.register_file(resolved)?;
+    Ok(())
+}
+
+/// CLI arguments are a trusted source of paths (unlike webview settings).
+/// Seed the workspace root and the launched file before any command runs.
+fn seed_policy_from_launch(policy: &PathPolicyState, target: &LaunchTarget) {
+    // A rejected CLI path (`../secret`) must never seed the workspace root.
+    if target.error.is_some() {
+        return;
+    }
+    let Some(raw) = target.path.as_deref() else {
+        return;
+    };
+    if raw.starts_with("sample://") || raw.starts_with("untitled://") {
+        return;
+    }
+    let path = Path::new(raw);
+    if path.is_dir() {
+        let _ = policy.set_workspace_root(path);
+    } else {
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            let _ = policy.set_workspace_root(parent);
+        }
+        let _ = policy.register_file(path);
+    }
+}
+
 pub fn run() {
     let initial_launch = parse_env_launch_args();
 
@@ -451,6 +524,9 @@ pub fn run() {
                 app.try_state::<AssetRootState>(),
             ) {
                 assets.register_parent(app, Path::new(path));
+            }
+            if let Some(policy) = app.try_state::<PathPolicyState>() {
+                seed_policy_from_launch(&policy, &target);
             }
             let is_quick_look = target.kind == launch::LaunchKind::QuickLook;
             let result = if is_quick_look {
@@ -488,6 +564,7 @@ pub fn run() {
         .manage(FileWatcherState::default())
         .manage(QuickLookState::default())
         .manage(AssetRootState::default())
+        .manage(PathPolicyState::default())
         .setup(move |app| {
             let handle = app.handle().clone();
             if let (Ok(resource_dir), Some(assets)) = (
@@ -498,6 +575,9 @@ pub fn run() {
             }
             error_log::init_error_log(&handle);
             fit_main_window_to_work_area(&handle);
+            if let Some(policy) = handle.try_state::<PathPolicyState>() {
+                seed_policy_from_launch(&policy, &initial_launch);
+            }
             if let Err(err) = quicklook::maybe_open_from_launch(&handle, &initial_launch) {
                 // The frontend is not listening yet during setup; it reads the
                 // stored target on mount and shows the failure notice then.
@@ -515,6 +595,7 @@ pub fn run() {
             read_file,
             write_file,
             create_file,
+            register_opened_file,
             list_workspace_files,
             watch_open_files,
             snap_window,
@@ -558,6 +639,16 @@ mod tests {
             .join(format!("rmd-test-{nanos}-{name}"))
             .to_string_lossy()
             .into_owned()
+    }
+
+    fn has_file(entries: &[WorkspaceEntry], name: &str) -> bool {
+        entries.iter().any(|entry| {
+            if entry.is_dir {
+                has_file(&entry.children, name)
+            } else {
+                entry.name == name
+            }
+        })
     }
 
     #[test]
@@ -639,16 +730,6 @@ mod tests {
 
     #[test]
     fn workspace_tree_includes_files_beyond_three_levels() {
-        fn has_file(entries: &[WorkspaceEntry], name: &str) -> bool {
-            entries.iter().any(|entry| {
-                if entry.is_dir {
-                    has_file(&entry.children, name)
-                } else {
-                    entry.name == name
-                }
-            })
-        }
-
         let root = temp_path("tree-root");
         let deep = Path::new(&root).join("level1/level2/level3/level4");
         fs::create_dir_all(&deep).expect("create nested folders");
@@ -656,6 +737,24 @@ mod tests {
         let entries = collect_entries(Path::new(&root), 0);
         assert!(has_file(&entries, "l4.md"), "deep file was missing");
         fs::remove_dir_all(&root).expect("clean up");
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn workspace_tree_skips_symlinks_that_leave_the_root() {
+        use std::os::unix::fs::symlink;
+
+        let base = temp_path("symlink-root");
+        let root = Path::new(&base).join("workspace");
+        let outside = Path::new(&base).join("outside");
+        fs::create_dir_all(root.join("sub")).expect("create root");
+        fs::create_dir_all(&outside).expect("create outside");
+        fs::write(outside.join("secret.md"), "secret").expect("write secret");
+        symlink(&outside, root.join("sub/escape")).expect("link outside");
+
+        let entries = collect_entries(&root, 0);
+        assert!(!has_file(&entries, "secret.md"), "symlink escaped the root");
+        fs::remove_dir_all(&base).expect("clean up");
     }
 
     #[test]

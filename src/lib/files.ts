@@ -83,8 +83,17 @@ export function rememberRecentFile(path: string, name?: string): RecentFileEntry
 }
 
 export async function readMarkdownFile(path: string): Promise<OpenedFileResult> {
+  // Every path that enters from a picker, a launch target or a recent-files
+  // entry becomes an allowed opened document before Rust reads it.
+  await registerOpenedFile(path);
   const doc = await invoke<RustFileDocument>("read_file", { path });
   return toOpenedFile(doc);
+}
+
+/** Register a path picked through a native dialog before Rust reads or writes it. */
+export async function registerOpenedFile(path: string): Promise<void> {
+  if (!isTauriRuntime() || path.startsWith("sample://") || path.startsWith("untitled://")) return;
+  await invoke("register_opened_file", { path });
 }
 
 export async function saveMarkdownFile(path: string, content: string): Promise<void> {
@@ -94,11 +103,13 @@ export async function saveMarkdownFile(path: string, content: string): Promise<v
   if (!isTauriRuntime()) {
     throw new Error("Saving requires the RMD desktop app.");
   }
+  await registerOpenedFile(path);
   await invoke("write_file", { path, content });
 }
 
 export async function createMarkdownFile(path: string, content: string): Promise<OpenedFileResult> {
   if (isTauriRuntime()) {
+    await registerOpenedFile(path);
     const doc = await invoke<RustFileDocument>("create_file", { path, content });
     return toOpenedFile(doc);
   }
