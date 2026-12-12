@@ -152,6 +152,25 @@ export async function saveFileDialog(
   return selected ?? null;
 }
 
+/** Register directories whose files may be loaded through `asset://` URLs. */
+export async function registerAssetRoots(paths: string[]): Promise<void> {
+  if (!isTauriRuntime()) return;
+  const roots = paths.filter(
+    (path) => path && !path.startsWith("sample://") && !path.startsWith("untitled://")
+  );
+  if (roots.length === 0) return;
+  await invoke("register_asset_roots", { paths: roots });
+}
+
+/** Validate a local image path against the runtime asset allow-list. */
+export async function resolveAssetUrl(
+  src: string,
+  baseDir?: string | null
+): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<string | null>("resolve_asset_url", { src, baseDir: baseDir ?? null });
+}
+
 export async function listWorkspaceFiles(root: string): Promise<
   Array<{
     name: string;

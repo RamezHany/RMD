@@ -1,3 +1,4 @@
+use crate::asset_scope::AssetRootState;
 use crate::launch::{LaunchKind, LaunchTarget};
 use serde::Serialize;
 use std::fs;
@@ -117,7 +118,13 @@ pub fn open_quick_look_window(
 }
 
 #[tauri::command]
-pub fn show_quick_look(app: AppHandle, path: String, content: Option<String>) -> Result<(), String> {
+pub fn show_quick_look(
+    app: AppHandle,
+    assets: State<'_, AssetRootState>,
+    path: String,
+    content: Option<String>,
+) -> Result<(), String> {
+    assets.register_parent(&app, Path::new(&path));
     open_quick_look_window(&app, &path, content)
 }
 

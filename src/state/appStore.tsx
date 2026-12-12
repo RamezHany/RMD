@@ -18,6 +18,7 @@ import {
   openFileDialog,
   openFolderDialog,
   readMarkdownFile,
+  registerAssetRoots,
   registerRecentDocument,
   rememberRecentFile,
   renderMarkdown,
@@ -376,6 +377,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           // Load the real configured workspace instead of showing demo data.
           if (restored.workspaceFolder.trim()) {
             try {
+              await registerAssetRoots([restored.workspaceFolder]);
               const entries = (await listWorkspaceFiles(restored.workspaceFolder)) as RustWorkspaceEntry[];
               if (cancelled) return;
               setFiles(mapWorkspaceEntries(entries, restored.workspaceFolder.replace(/\\/g, "/")));
@@ -500,6 +502,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const loadFolderTree = useCallback(
     async (folder: string) => {
+      await registerAssetRoots([folder]);
       const entries = (await listWorkspaceFiles(folder)) as RustWorkspaceEntry[];
       loadWorkspaceIntoState(folder, entries);
       updateSettings({ workspaceFolder: folder });
@@ -517,6 +520,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       if (separator <= 0) return;
       const folder = normalized.slice(0, separator);
       try {
+        await registerAssetRoots([folder]);
         const entries = (await listWorkspaceFiles(folder)) as RustWorkspaceEntry[];
         loadWorkspaceIntoState(folder, entries);
         updateSettings({ workspaceFolder: folder });
