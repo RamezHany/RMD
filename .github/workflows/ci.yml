@@ -78,6 +78,19 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
+      - name: Guard Windows file association config (#247)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $config = Get-Content -Raw src-tauri/tauri.windows.conf.json | ConvertFrom-Json
+          $prop = $config.bundle.PSObject.Properties['fileAssociations']
+          if ($null -eq $prop -or $null -ne $prop.Value) {
+            throw 'src-tauri/tauri.windows.conf.json must explicitly set bundle.fileAssociations to null so Windows has exactly one ProgId.'
+          }
+          $hooks = Get-Content -Raw src-tauri/windows/installer-hooks.nsh
+          if ($hooks -match 'WriteRegStr\s+HKCR') {
+            throw 'installer-hooks.nsh must not write HKCR: currentUser installs must use HKCU\Software\Classes.'
+          }
       - name: Tauri build
         run: npm run tauri build -- --ci
         env:
