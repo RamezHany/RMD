@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/sponsors/RamezHany"><img src="https://img.shields.io/badge/Sponsor-My%20open%20source-%23EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub Sponsors"/></a>
+  <a href="https://github.com/RamezHany/RMD"><img src="https://img.shields.io/badge/Star-on%20GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="Star on GitHub"/></a>
 </p>
 
 **A Markdown editor & viewer with taste — built for READMEs.**
