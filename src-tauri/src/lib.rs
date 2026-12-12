@@ -9,7 +9,9 @@ mod updates;
 mod watcher;
 
 use asset_scope::AssetRootState;
-use launch::{parse_env_launch_args, parse_launch_args, LaunchState, LaunchTarget};
+use launch::{
+    failed_launch_target, parse_env_launch_args, parse_launch_args, LaunchState, LaunchTarget,
+};
 use markdown::{
     render_markdown_chunk_with_roots, render_markdown_to_html_with_base_and_roots,
     RenderedMarkdown,
@@ -388,19 +390,29 @@ pub fn run() {
             ) {
                 assets.register_parent(app, Path::new(path));
             }
-            if target.kind == launch::LaunchKind::QuickLook {
-                quicklook::maybe_open_from_launch(app, &target);
-                return;
+            let is_quick_look = target.kind == launch::LaunchKind::QuickLook;
+            let result = if is_quick_look {
+                quicklook::maybe_open_from_launch(app, &target)
+            } else {
+                Ok(())
+            };
+            let quick_look_failed = result.is_err();
+            let target = match result {
+                Ok(()) => target,
+                Err(err) => failed_launch_target(&target, &err),
+            };
+            // Always persist and emit the target, including failures: the user
+            // may have launched from a second instance before listeners attach.
+            if let Some(state) = app.try_state::<LaunchState>() {
+                state.set_target(target.clone());
             }
-            if target.kind != launch::LaunchKind::None {
-                if let Some(state) = app.try_state::<LaunchState>() {
-                    state.set_target(target.clone());
+            // A successful Quick Look launch hides the editor; keep it hidden.
+            if !is_quick_look || quick_look_failed {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.unminimize();
+                    let _ = window.show();
+                    let _ = window.set_focus();
                 }
-            }
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.show();
-                let _ = window.set_focus();
             }
             let _ = app.emit("rmd://open-launch-target", target);
         }))
@@ -424,7 +436,13 @@ pub fn run() {
             }
             error_log::init_error_log(&handle);
             fit_main_window_to_work_area(&handle);
-            quicklook::maybe_open_from_launch(&handle, &initial_launch);
+            if let Err(err) = quicklook::maybe_open_from_launch(&handle, &initial_launch) {
+                // The frontend is not listening yet during setup; it reads the
+                // stored target on mount and shows the failure notice then.
+                if let Some(state) = handle.try_state::<LaunchState>() {
+                    state.set_target(failed_launch_target(&initial_launch, &err));
+                }
+            }
             let _ = quicklook::setup_tray(&handle);
             Ok(())
         })

@@ -1,3 +1,4 @@
+import { message } from "@tauri-apps/plugin-dialog";
 import { Component, useEffect, useRef, type ErrorInfo, type ReactNode } from "react";
 import { AppStateProvider, useAppState } from "./state/appStore";
 import { UpdateCheckProvider } from "./state/updateCheck";
@@ -13,6 +14,7 @@ import {
   askSaveBeforeClose,
   finishWindowClose,
   listenForNativeFileDrops,
+  listenForQuickLookError,
   listenForWindowCloseRequest,
   logWebviewError,
   effectivePreviewTheme,
@@ -61,6 +63,27 @@ function RmdShell() {
     return () => {
       window.removeEventListener("error", onError);
       window.removeEventListener("unhandledrejection", onRejection);
+    };
+  }, []);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void listenForQuickLookError((detail) => {
+      void message(`Quick Look could not be opened.\n${detail}`, {
+        title: "Quick Look failed",
+        kind: "error",
+      }).catch(() => undefined);
+    }).then((stop) => {
+      if (disposed) {
+        stop();
+        return;
+      }
+      unlisten = stop;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
     };
   }, []);
 
