@@ -97,6 +97,7 @@ export function EditorWorkspace() {
             }}
           >
             <CodeEditor
+              key={activeTab?.id ?? "none"}
               ref={codeEditorRef}
               value={activeTab?.content ?? ""}
               fontSize={settings.editorFontSize}
