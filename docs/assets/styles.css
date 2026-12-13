@@ -136,10 +136,13 @@ img { max-width: 100%; display: block; }
 }
 .hero h1 .accent { color: var(--accent-hover); }
 
-.hero-logo img {
+.hero h1.hero-title { font-size: clamp(30px, 4vw, 50px); letter-spacing: -0.03em; }
+
+.hero-logo {
   display: block;
-  height: clamp(56px, 8vw, 88px);
+  height: clamp(42px, 6vw, 72px);
   width: auto;
+  margin-bottom: 16px;
 }
 .star-icon { flex: none; }
 .hero-star,

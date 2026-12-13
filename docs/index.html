@@ -5,7 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>RMD — a fast Markdown editor &amp; viewer</title>
   <meta name="description" content="RMD is a fast, private Markdown editor and viewer for Windows. Four modes, Quick Look, a file tree and outline, and no network calls by default." />
-  <link rel="icon" href="assets/rmd-mark.svg" type="image/svg+xml" />
+  <link rel="canonical" href="https://ramezhany.github.io/RMD/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="RMD" />
+  <meta property="og:title" content="RMD — a fast Markdown editor &amp; viewer" />
+  <meta property="og:description" content="RMD is a fast, private Markdown editor and viewer for Windows and Linux. Four modes, Quick Look, a file tree and outline, and no network calls by default." />
+  <meta property="og:url" content="https://ramezhany.github.io/RMD/" />
+  <meta property="og:image" content="https://ramezhany.github.io/RMD/assets/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="RMD — Markdown, designed." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@RamezHany" />
+  <meta name="twitter:creator" content="@RamezHany" />
+  <meta name="twitter:title" content="RMD — a fast Markdown editor &amp; viewer" />
+  <meta name="twitter:description" content="RMD is a fast, private Markdown editor and viewer for Windows and Linux. Four modes, Quick Look, a file tree and outline, and no network calls by default." />
+  <meta name="twitter:image" content="https://ramezhany.github.io/RMD/assets/og-image.png" />
+  <link rel="icon" type="image/svg+xml" href="assets/rmd-mark.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="manifest" href="site.webmanifest" />
+  <link rel="preload" as="image" href="assets/screenshots/split.png" fetchpriority="high" />
   <link rel="stylesheet" href="assets/styles.css" />
   <script src="assets/app.js" defer></script>
   <script type="application/ld+json">
@@ -39,7 +59,7 @@
 <body>
   <header class="site-header">
     <div class="wrap">
-      <a class="brand" href="index.html" aria-label="RMD"><img class="brand-mark" src="assets/rmd-mark.svg" alt="" /></a>
+      <a class="brand" href="index.html" aria-label="RMD"><img class="brand-mark" src="assets/rmd-mark.svg" alt="" width="152" height="40" /></a>
       <nav class="site-nav" aria-label="Main navigation">
         <a href="#features">Features</a>
         <a href="#modes">Modes</a>
@@ -65,7 +85,8 @@
       <div class="wrap hero-grid">
         <div>
           <span class="eyebrow">Markdown, designed.</span>
-          <h1 class="hero-logo"><img src="assets/rmd-mark.svg" alt="RMD" /></h1>
+          <img class="hero-logo" src="assets/rmd-mark.svg" alt="" width="152" height="40" />
+          <h1 class="hero-title">RMD — fast, offline Markdown editor and viewer</h1>
           <p class="pitch">A fast Markdown editor &amp; viewer with taste.</p>
           <p class="lede">Write in four modes, preview as you type, and open any Markdown file instantly with Quick Look. Built for READMEs, notes and docs — offline by default.</p>
           <div class="cta-row">
@@ -84,7 +105,7 @@
         </div>
         <figure class="window-frame">
           <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">RMD — Split mode</span></div>
-          <img src="assets/screenshots/split.png" alt="RMD Split mode: Markdown source on the left, rendered preview on the right" />
+          <img src="assets/screenshots/split.png" alt="RMD Split mode: Markdown source on the left, rendered preview on the right" width="1440" height="900" />
           <figcaption>Split mode — source and rendered preview side by side.</figcaption>
         </figure>
       </div>
@@ -99,22 +120,22 @@
         <div class="shot-grid">
           <figure class="window-frame">
             <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Split</span></div>
-            <img src="assets/screenshots/split.png" alt="RMD Split mode with editor and live preview" />
+            <img src="assets/screenshots/split.png" alt="RMD Split mode with editor and live preview" width="1440" height="900" loading="lazy" />
             <figcaption>Split — edit Markdown and watch the preview.</figcaption>
           </figure>
           <figure class="window-frame">
             <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Code</span></div>
-            <img src="assets/screenshots/code.png" alt="RMD Code mode with syntax-highlighted Markdown" />
+            <img src="assets/screenshots/code.png" alt="RMD Code mode with syntax-highlighted Markdown" width="1440" height="900" loading="lazy" />
             <figcaption>Code — full-width, syntax-highlighted Markdown.</figcaption>
           </figure>
           <figure class="window-frame">
             <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Read</span></div>
-            <img src="assets/screenshots/read.png" alt="RMD Read mode showing a rendered document" />
+            <img src="assets/screenshots/read.png" alt="RMD Read mode showing a rendered document" width="1440" height="900" loading="lazy" />
             <figcaption>Read — a clean rendered document with outline.</figcaption>
           </figure>
           <figure class="window-frame">
             <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Quick Look</span></div>
-            <img src="assets/screenshots/quicklook.png" alt="RMD Quick Look window showing a rendered Markdown preview" />
+            <img src="assets/screenshots/quicklook.png" alt="RMD Quick Look window showing a rendered Markdown preview" width="1440" height="900" loading="lazy" />
             <figcaption>Quick Look — a dismissible preview of the current file.</figcaption>
           </figure>
         </div>
@@ -155,13 +176,13 @@
           </div>
           <figure class="window-frame">
             <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Code</span></div>
-            <img src="assets/screenshots/code.png" alt="RMD Code mode" />
+            <img src="assets/screenshots/code.png" alt="RMD Code mode" width="1440" height="900" loading="lazy" />
           </figure>
         </div>
         <div class="modes-row">
           <figure class="window-frame">
             <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Read</span></div>
-            <img src="assets/screenshots/read.png" alt="RMD Read mode" />
+            <img src="assets/screenshots/read.png" alt="RMD Read mode" width="1440" height="900" loading="lazy" />
           </figure>
           <div>
             <h3>Write → Read</h3>
