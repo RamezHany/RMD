@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Windows 10/11 already include WebView2, so the installer no longer embeds the full offline runtime. The NSIS installer switches to the small `embedBootstrapper` mode and is back to a few MB; on a machine without WebView2 the bootstrapper downloads it during setup (internet needed once) (#178)
+- CI now fails if the Windows installer exceeds 30 MB or is not built with `embedBootstrapper`, preventing the offline runtime from being embedded again (#178)
+
 ## v0.2.6 — 2026-12-13
 
 Beta hardening release: security, file handling, Quick Look, OS integration, packaging and CI.
