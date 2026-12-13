@@ -1,16 +1,24 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import rmdMarkUrl from "../assets/rmd-mark.svg";
 import {
   closeQuickLookWindow,
   getCurrentWindowLabel,
   getQuickLookDocument,
   listenForQuickLookOpen,
+  PREVIEW_CHUNK_LINES,
   promoteQuickLookToEditor,
   QuickLookDocument,
   readMarkdownFile,
+  RenderedMarkdown,
   renderMarkdown,
 } from "../lib/bridge";
 import { useAppState } from "../state/appStore";
+import {
+  capQuickLookContent,
+  formatQuickLookDisplayPath,
+  isInteractiveControl,
+  trappedTabTarget,
+} from "../lib/quicklook";
 import { LoadingIndicator } from "../components/LoadingIndicator";
 import { MarkdownPreview } from "../components/MarkdownPreview";
 
@@ -25,6 +33,7 @@ interface StandaloneFile {
   path: string;
   displayPath: string;
   content: string;
+  truncated: boolean;
   updatedAgo: string;
 }
 
@@ -33,8 +42,10 @@ function toStandaloneFile(document: QuickLookDocument): StandaloneFile {
     id: document.path,
     name: document.name,
     path: document.path,
-    displayPath: document.path.replace(/\\/g, "/").replace(/\/[^/]+$/, "") || document.path,
+    // Keep native separators: the path is shown verbatim and copied verbatim.
+    displayPath: formatQuickLookDisplayPath(document.path),
     content: document.content,
+    truncated: document.truncated,
     updatedAgo: "just now",
   };
 }
@@ -43,9 +54,19 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+const FOCUSABLE_SELECTOR = [
+  "button:not([disabled])",
+  "a[href]",
+  "input:not([disabled])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  '[tabindex]:not([tabindex="-1"])',
+].join(", ");
+
 export function QuickLookModal({ standalone = false, initialPath = null }: QuickLookModalProps) {
   const {
     quickLookFile,
+    quickLookError,
     closeQuickLook,
     openWorkspaceFile,
     setScreen,
@@ -59,8 +80,15 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
   const [copied, setCopied] = useState(false);
   const [standaloneFile, setStandaloneFile] = useState<StandaloneFile | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<RenderedMarkdown | null>(null);
 
   const activeFile = standalone ? standaloneFile : quickLookFile;
+
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
+  const activeFileRef = useRef(activeFile);
+  const closeRef = useRef<() => void>(() => undefined);
+  const openInEditorRef = useRef<() => void>(() => undefined);
 
   // The document is kept in Rust state so a freshly opened window gets its content even when
   // the ready event fires before this webview has registered a listener.
@@ -99,7 +127,14 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
     if (initialPath) {
       void readMarkdownFile(initialPath)
         .then((opened) => {
-          apply({ path: opened.path, name: opened.name, content: opened.content });
+          // This path bypasses the Rust Quick Look cap, so bound it here too.
+          const capped = capQuickLookContent(opened.content);
+          apply({
+            path: opened.path,
+            name: opened.name,
+            content: capped.content,
+            truncated: capped.truncated,
+          });
         })
         .catch((error) => {
           if (!cancelled) setLoadError(errorMessage(error));
@@ -118,9 +153,13 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
     let cancelled = false;
     setHtmlLoading(true);
     setHtml("");
-    renderMarkdown(activeFile.content, activeFile.path)
+    setPreview(null);
+    renderMarkdown(activeFile.content, activeFile.path, PREVIEW_CHUNK_LINES)
       .then((res) => {
-        if (!cancelled) setHtml(res.html);
+        if (!cancelled) {
+          setHtml(res.html);
+          setPreview(res);
+        }
       })
       .catch((error) => {
         if (!cancelled) setLoadError(errorMessage(error));
@@ -162,26 +201,63 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
     closeQuickLook();
   };
 
-  // Keep dismissal available while the document is still loading or failed to load.
+  activeFileRef.current = activeFile;
+  closeRef.current = handleClose;
+  openInEditorRef.current = handleOpenInEditor;
+
+  // Remember what was focused before Quick Look opened and give it back on close.
+  useEffect(() => {
+    if (!standalone && !quickLookFile) return;
+    restoreFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => {
+      const previous = restoreFocusRef.current;
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [standalone, quickLookFile]);
+
+  // Move focus into the dialog as soon as it appears (including while loading).
+  useEffect(() => {
+    dialogRef.current?.focus();
+  }, [activeFile, standalone]);
+
+  // Escape/Enter close or promote the file. Controls inside the dialog keep
+  // their own keyboard behaviour, and Tab stays within the dialog.
   useEffect(() => {
     if (!standalone && !quickLookFile) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      const focusables = Array.from(
+        dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ?? []
+      );
+      if (e.key === "Tab" && focusables.length > 0) {
+        const next = trappedTabTarget(
+          focusables,
+          document.activeElement as HTMLElement | null,
+          e.shiftKey
+        );
+        if (next) {
+          e.preventDefault();
+          next.focus();
+        }
+        return;
+      }
+      if (isInteractiveControl(e.target)) return;
       if (e.key === "Escape") {
         e.preventDefault();
-        handleClose();
-      } else if (e.key === "Enter" && activeFile) {
+        closeRef.current();
+      } else if (e.key === "Enter" && activeFileRef.current) {
         e.preventDefault();
-        handleOpenInEditor();
+        openInEditorRef.current();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeFile, standalone, quickLookFile]);
+  }, [standalone, quickLookFile]);
 
   if (!activeFile) {
     if (!standalone) return null;
     return (
-      <div className="quicklook-standalone-shell">
+      <div ref={dialogRef} tabIndex={-1} className="quicklook-standalone-shell">
         <div className="quicklook-modal quicklook-modal--standalone">
           <header className="quicklook-header" data-tauri-drag-region>
             <div className="quicklook-title-group">
@@ -189,7 +265,7 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
               <div>
                 <div className="quicklook-filename">Quick Look</div>
                 <div className="quicklook-filepath">
-                  {loadError ?? "Loading preview…"}
+                  {loadError ?? quickLookError ?? "Loading preview…"}
                 </div>
               </div>
             </div>
@@ -205,8 +281,8 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
             </div>
           </header>
           <div className="quicklook-body">
-            {loadError ? (
-              <p className="app-loader__label">{loadError}</p>
+            {loadError ?? quickLookError ? (
+              <p className="app-loader__label">{loadError ?? quickLookError}</p>
             ) : (
               <LoadingIndicator label="Loading document…" fill />
             )}
@@ -218,7 +294,10 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
 
   const lineCount = activeFile.content.split(/\r?\n/).length;
   const kbSize = (new Blob([activeFile.content]).size / 1024).toFixed(1);
-  const displayFullPath = `${activeFile.displayPath}\\${activeFile.name}`.replace(/\//g, "\\");
+  // Use the path exactly as the OS gave it: no separator rewriting for display or clipboard.
+  const displayFullPath = activeFile.path;
+  const fileTruncated = "truncated" in activeFile ? activeFile.truncated : false;
+  const previewTruncated = fileTruncated || Boolean(preview?.truncated);
 
   const handleCopyPath = async () => {
     try {
@@ -261,6 +340,22 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
           </button>
         </div>
       </header>
+
+      {quickLookError && !standalone && (
+        <div className="quicklook-error" role="alert">
+          {quickLookError}
+        </div>
+      )}
+
+      {previewTruncated && (
+        <div className="quicklook-truncated-notice" role="status">
+          Preview shows only the beginning of this file
+          {preview?.truncated
+            ? ` (${preview.rendered_lines.toLocaleString()} of ${preview.total_lines.toLocaleString()} lines)`
+            : ""}
+          . Open in Editor for the full document.
+        </div>
+      )}
 
       <div className="quicklook-body">
         {viewMode === "read" ? (
@@ -309,11 +404,17 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
   );
 
   if (standalone) {
-    return <div className="quicklook-standalone-shell">{surface}</div>;
+    return (
+      <div ref={dialogRef} tabIndex={-1} className="quicklook-standalone-shell">
+        {surface}
+      </div>
+    );
   }
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="quicklook-backdrop"
       onClick={handleClose}
       role="dialog"

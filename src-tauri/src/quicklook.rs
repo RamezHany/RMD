@@ -9,11 +9,17 @@ use tauri::{
     WindowEvent,
 };
 
+/// A Quick Look preview never sends an unbounded document to the webview.
+pub const QUICK_LOOK_MAX_LINES: usize = 2000;
+pub const QUICK_LOOK_MAX_BYTES: usize = 1024 * 1024;
+
 #[derive(Debug, Clone, Serialize)]
 pub struct QuickLookDocument {
     pub path: String,
     pub name: String,
     pub content: String,
+    /// True when the content is only a bounded prefix of the file on disk.
+    pub truncated: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -36,11 +42,37 @@ fn name_from_path(path: &str) -> String {
         .to_string()
 }
 
+/// Keep at most `QUICK_LOOK_MAX_LINES` lines and `QUICK_LOOK_MAX_BYTES` bytes.
+/// A single huge line is cut at a UTF-8 character boundary so IPC payloads,
+/// HTML generation and the webview all stay bounded.
+fn capped_content(content: &str) -> (String, bool) {
+    let mut end = 0usize;
+    for (index, line) in content.split_inclusive('\n').enumerate() {
+        if index >= QUICK_LOOK_MAX_LINES || end >= QUICK_LOOK_MAX_BYTES {
+            break;
+        }
+        let remaining = QUICK_LOOK_MAX_BYTES - end;
+        if line.len() > remaining {
+            let mut prefix = remaining;
+            while prefix > 0 && !content.is_char_boundary(end + prefix) {
+                prefix -= 1;
+            }
+            end += prefix;
+            break;
+        }
+        end += line.len();
+    }
+    let truncated = end < content.len();
+    (content[..end].to_string(), truncated)
+}
+
 fn document_from_content(path: &str, content: String) -> QuickLookDocument {
+    let (content, truncated) = capped_content(&content);
     QuickLookDocument {
         path: path.to_string(),
         name: name_from_path(path),
         content,
+        truncated,
     }
 }
 
@@ -81,6 +113,8 @@ pub fn open_quick_look_window(
 
     if let Some(state) = app.try_state::<QuickLookState>() {
         *state.last_path.lock().unwrap_or_else(|err| err.into_inner()) = Some(path.to_string());
+        // One clone for the state that seeds a freshly created window; the
+        // event below takes ownership of the original instead of cloning again.
         *state.document.lock().unwrap_or_else(|err| err.into_inner()) = Some(document.clone());
     }
 
@@ -108,12 +142,7 @@ pub fn open_quick_look_window(
     };
 
     let _ = window.set_focus();
-    let _ = app.emit(
-        "rmd://quicklook-open",
-        QuickLookOpenPayload {
-            document: document.clone(),
-        },
-    );
+    let _ = app.emit("rmd://quicklook-open", QuickLookOpenPayload { document });
     Ok(())
 }
 
@@ -168,74 +197,6 @@ pub fn promote_quick_look_to_editor(app: AppHandle, path: String) -> Result<(), 
         let _ = window.close();
     }
     Ok(())
-}
-
-/// Best-effort Windows Explorer selection probe for `.md` files.
-/// Returns None on non-Windows platforms (Explorer Spacebar is Windows-only).
-#[tauri::command]
-pub fn probe_explorer_markdown_selection() -> Option<String> {
-    #[cfg(windows)]
-    {
-        windows_explorer::selected_markdown_path()
-    }
-    #[cfg(not(windows))]
-    {
-        None
-    }
-}
-
-#[cfg(windows)]
-mod windows_explorer {
-    use std::os::windows::process::CommandExt;
-    use std::process::Command;
-
-    const CREATE_NO_WINDOW: u32 = 0x08000000;
-
-    pub fn selected_markdown_path() -> Option<String> {
-        let script = r#"
-Add-Type @"
-using System;
-using System.Runtime.InteropServices;
-using System.Text;
-public class RmdFg {
-  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
-}
-"@
-$hwnd = [RmdFg]::GetForegroundWindow()
-$sb = New-Object System.Text.StringBuilder 256
-[void][RmdFg]::GetClassName($hwnd, $sb, $sb.Capacity)
-$class = $sb.ToString()
-if ($class -notin @('CabinetWClass','ExploreWClass','WorkerW','Progman')) { exit 0 }
-$shell = New-Object -ComObject Shell.Application
-foreach ($window in $shell.Windows()) {
-  try {
-    if ($null -eq $window.Document) { continue }
-    foreach ($item in @($window.Document.SelectedItems())) {
-      $path = $item.Path
-      if ($path -and ($path -match '\.(md|markdown)$')) {
-        Write-Output $path
-        exit 0
-      }
-    }
-  } catch {}
-}
-"#;
-        let output = Command::new("powershell")
-            .args(["-NoProfile", "-NonInteractive", "-Command", script])
-            .creation_flags(CREATE_NO_WINDOW)
-            .output()
-            .ok()?;
-        if !output.status.success() {
-            return None;
-        }
-        let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
-        if text.is_empty() {
-            None
-        } else {
-            Some(text)
-        }
-    }
 }
 
 pub fn maybe_open_from_launch(app: &AppHandle, target: &LaunchTarget) {
@@ -314,7 +275,10 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{document_from_content, document_from_disk};
+    use super::{
+        capped_content, document_from_content, document_from_disk, QUICK_LOOK_MAX_BYTES,
+        QUICK_LOOK_MAX_LINES,
+    };
 
     #[test]
     fn document_from_content_keeps_handoff_content_and_name() {
@@ -325,6 +289,42 @@ mod tests {
         assert_eq!(doc.path, r"C:\Users\Ramez\notes\release.md");
         assert_eq!(doc.name, "release.md");
         assert_eq!(doc.content, "# Release\n\nHello.");
+        assert!(!doc.truncated);
+    }
+
+    #[test]
+    fn capped_content_keeps_short_documents() {
+        let (content, truncated) = capped_content("# Hello\n\nWorld\n");
+        assert_eq!(content, "# Hello\n\nWorld\n");
+        assert!(!truncated);
+    }
+
+    #[test]
+    fn capped_content_keeps_documents_under_the_line_limit() {
+        let source = (1..=10).map(|i| format!("Line {i}\n")).collect::<String>();
+        let (content, truncated) = capped_content(&source);
+        assert_eq!(content.lines().count(), QUICK_LOOK_MAX_LINES.min(10));
+        assert!(content.contains("Line 1"));
+        assert!(!truncated, "10 lines fit under the limit");
+    }
+
+    #[test]
+    fn capped_content_caps_a_single_huge_line_at_a_char_boundary() {
+        let source = "🙂".repeat(QUICK_LOOK_MAX_BYTES / 4 + 10);
+        let (content, truncated) = capped_content(&source);
+        assert!(truncated);
+        assert_eq!(content.len(), QUICK_LOOK_MAX_BYTES);
+        assert_eq!(content.chars().count(), QUICK_LOOK_MAX_BYTES / 4);
+        assert!(std::str::from_utf8(content.as_bytes()).is_ok());
+    }
+
+    #[test]
+    fn capped_content_caps_a_document_with_thousands_of_lines() {
+        let source = "x\n".repeat(QUICK_LOOK_MAX_LINES + 10);
+        let (content, truncated) = capped_content(&source);
+        assert!(truncated);
+        assert_eq!(content.lines().count(), QUICK_LOOK_MAX_LINES);
+        assert!(content.len() <= QUICK_LOOK_MAX_BYTES);
     }
 
     #[test]
@@ -342,6 +342,7 @@ mod tests {
         let doc = document_from_disk(&path_str).expect("read fixture");
         assert_eq!(doc.path, path_str);
         assert_eq!(doc.content, "# Disk note\n");
+        assert!(!doc.truncated);
         let _ = std::fs::remove_file(path);
     }
 }

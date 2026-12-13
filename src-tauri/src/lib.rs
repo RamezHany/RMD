@@ -447,7 +447,6 @@ pub fn run() {
             quicklook::quick_look_document,
             quicklook::close_quick_look,
             quicklook::promote_quick_look_to_editor,
-            quicklook::probe_explorer_markdown_selection,
             os_integration::set_launch_at_login,
             os_integration::set_markdown_file_association,
             os_integration::register_recent_document,

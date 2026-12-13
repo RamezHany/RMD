@@ -4,7 +4,8 @@ import {
   type AvailableUpdate,
   type UpdateCheckStatus,
 } from "../state/updateCheck";
-import { openExternalUrl } from "../lib/bridge";
+import { detectDesktopPlatform, openExternalUrl } from "../lib/bridge";
+import { quickLookEntryHint } from "../lib/quicklook";
 import {
   DEFAULT_SHORTCUTS,
   SHORTCUT_ACTIONS,
@@ -155,7 +156,7 @@ export function SettingsScreen() {
             <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
               <span className="rh-keycap">{settings.quickLookShortcut}</span>
               <span style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
-                Works in File Explorer and on the Desktop.
+                {quickLookEntryHint(detectDesktopPlatform()).replace(/`/g, "")}
               </span>
             </div>
 
@@ -348,10 +349,13 @@ export function SettingsScreen() {
           <div>
             <h1 className="settings-heading">Quick Look</h1>
             <p className="settings-subheading">
-              Instant floating preview when pressing {settings.quickLookShortcut} on a .md file.
+              Instant floating preview for a .md file you are working with in RMD.
             </p>
             <div className="settings-group-label">ACTIVATION SHORTCUT</div>
             <span className="rh-keycap">{settings.quickLookShortcut}</span>
+            <p className="settings-footnote" style={{ marginTop: 10 }}>
+              {quickLookEntryHint(detectDesktopPlatform()).replace(/`/g, "")}
+            </p>
             <p className="settings-footnote" style={{ marginTop: 18 }}>
               Press Esc to close Quick Look, or Enter to open the file in the editor.
             </p>

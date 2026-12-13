@@ -1,4 +1,7 @@
-use rmd_lib::markdown::{render_markdown_to_html, render_markdown_to_html_with_base};
+use rmd_lib::markdown::{
+    render_markdown_chunk, render_markdown_to_html, render_markdown_to_html_with_base,
+    MAX_CHUNK_BYTES,
+};
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
@@ -59,6 +62,45 @@ fn open_and_render_1mb_under_one_second() {
 
     // Keep a debug-friendly call path warm for non-release CI too.
     let _ = render_markdown_to_html("# tiny\n");
+
+    let _ = fs::remove_dir_all(dir);
+}
+
+/// The chunk path must stay fast and bounded even when a "1 MB+" file is one
+/// enormous line: line counting alone cannot save the renderer in that case.
+#[test]
+fn chunk_path_bounds_a_single_2mb_line() {
+    let dir = std::env::temp_dir().join(format!(
+        "rmd-perf-chunk-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir_all(&dir).expect("temp dir");
+    let path = dir.join("single-line.md");
+    let source = "z".repeat(2 * 1024 * 1024);
+    assert!(source.len() > 1024 * 1024);
+    fs::write(&path, &source).expect("write 2 MB single-line fixture");
+
+    let started = Instant::now();
+    let from_disk = fs::read_to_string(&path).expect("read fixture");
+    let rendered = render_markdown_chunk(&from_disk, Some(&dir), 2000);
+    let elapsed = started.elapsed();
+
+    assert!(rendered.truncated, "chunk renderer must report truncation");
+    assert!(rendered.html.contains('z'), "expected the bounded line prefix");
+    assert!(
+        rendered.html.len() <= MAX_CHUNK_BYTES * 2,
+        "HTML was not bounded: {} bytes",
+        rendered.html.len()
+    );
+    let limit = if cfg!(debug_assertions) {
+        Duration::from_secs(30)
+    } else {
+        Duration::from_millis(1000)
+    };
+    assert!(elapsed < limit, "chunk render took {:?}, limit is {:?}", elapsed, limit);
 
     let _ = fs::remove_dir_all(dir);
 }
