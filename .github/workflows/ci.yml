@@ -22,7 +22,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npx tsc --noEmit
-      - run: npm test
+      - name: Frontend tests (Vitest + node:test guard)
+        run: npm test
       - run: npm run build
 
   rust:
