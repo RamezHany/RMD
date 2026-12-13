@@ -33,6 +33,15 @@ impl LaunchTarget {
     }
 }
 
+/// Attach a launch failure to the target so the frontend can read it from state
+/// even if the `rmd://open-launch-target` event arrives before its listener.
+pub fn failed_launch_target(target: &LaunchTarget, error: &str) -> LaunchTarget {
+    LaunchTarget {
+        error: Some(error.to_string()),
+        ..target.clone()
+    }
+}
+
 pub struct LaunchState {
     pub target: Mutex<LaunchTarget>,
 }
@@ -53,7 +62,8 @@ impl LaunchState {
     }
 }
 
-/// Parse CLI args like `rmd file.md`, `rmd ./docs`, `rmd --quick-look file.md`.
+/// Parse CLI args like `rmd file.md`, `rmd ./docs`, `rmd --quick-look file.md`,
+/// or `rmd file.md --quick-look`. Flags after the first positional still apply.
 pub fn parse_launch_args(args: &[String], cwd: &Path) -> LaunchTarget {
     let mut quick_look = false;
     let mut positional: Option<String> = None;
@@ -66,8 +76,9 @@ pub fn parse_launch_args(args: &[String], cwd: &Path) -> LaunchTarget {
         if arg.starts_with('-') {
             continue;
         }
-        positional = Some(arg.clone());
-        break;
+        if positional.is_none() {
+            positional = Some(arg.clone());
+        }
     }
 
     let Some(raw) = positional else {
@@ -184,6 +195,80 @@ mod tests {
         assert!(!target.exists);
         assert!(target.error.is_some());
         assert!(target.quick_look);
+    }
+
+    #[test]
+    fn trailing_quick_look_flag_after_file_is_honored() {
+        let dir = std::env::temp_dir().join(format!(
+            "rmd-launch-trailing-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("README.md");
+        fs::write(&file, "# hi\n").unwrap();
+
+        for flag in ["--quick-look", "-q"] {
+            let args = vec!["rmd".into(), "README.md".into(), flag.into()];
+            let target = parse_launch_args(&args, &dir);
+            assert_eq!(target.kind, LaunchKind::QuickLook, "flag: {flag}");
+            assert!(target.quick_look, "flag: {flag}");
+            assert!(target.exists, "flag: {flag}");
+            assert_eq!(target.path.as_deref(), Some(file.to_str().unwrap()));
+            assert!(target.error.is_none(), "flag: {flag}");
+        }
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn second_positional_does_not_replace_first() {
+        let dir = std::env::temp_dir().join(format!(
+            "rmd-launch-two-files-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("first.md"), "# first\n").unwrap();
+        fs::write(dir.join("second.md"), "# second\n").unwrap();
+
+        let args = vec![
+            "rmd".into(),
+            "first.md".into(),
+            "--quick-look".into(),
+            "second.md".into(),
+        ];
+        let target = parse_launch_args(&args, &dir);
+        assert_eq!(target.kind, LaunchKind::QuickLook);
+        assert!(target.quick_look);
+        assert_eq!(
+            target.path.as_deref(),
+            Some(dir.join("first.md").to_str().unwrap())
+        );
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn failed_launch_target_preserves_kind_and_path_and_sets_error() {
+        let target = LaunchTarget {
+            kind: LaunchKind::QuickLook,
+            path: Some("/tmp/note.md".into()),
+            exists: true,
+            error: None,
+            quick_look: true,
+        };
+
+        let failed = failed_launch_target(&target, "Could not open Quick Look");
+
+        assert_eq!(failed.kind, LaunchKind::QuickLook);
+        assert_eq!(failed.path.as_deref(), Some("/tmp/note.md"));
+        assert!(failed.exists);
+        assert_eq!(failed.error.as_deref(), Some("Could not open Quick Look"));
+        assert!(failed.quick_look);
+        assert!(target.error.is_none());
     }
 
     #[test]

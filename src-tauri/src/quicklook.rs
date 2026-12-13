@@ -21,10 +21,28 @@ pub struct QuickLookOpenPayload {
     pub document: QuickLookDocument,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct QuickLookErrorPayload {
+    pub message: String,
+}
+
 #[derive(Default)]
 pub struct QuickLookState {
     pub last_path: Mutex<Option<String>>,
     document: Mutex<Option<QuickLookDocument>>,
+}
+
+/// Snapshot the last Quick Look path before opening a window. The caller must
+/// not hold the `last_path` guard while calling `open_quick_look_window`,
+/// because that function writes `last_path` again and would deadlock.
+fn take_last_open_path(state: &QuickLookState) -> Option<String> {
+    let guard = state
+        .last_path
+        .lock()
+        .unwrap_or_else(|err| err.into_inner());
+    let path = guard.clone();
+    drop(guard);
+    path
 }
 
 fn name_from_path(path: &str) -> String {
@@ -238,21 +256,54 @@ foreach ($window in $shell.Windows()) {
     }
 }
 
-pub fn maybe_open_from_launch(app: &AppHandle, target: &LaunchTarget) {
-    if target.kind == LaunchKind::QuickLook && target.exists {
-        if let Some(path) = target.path.as_deref() {
-            match open_quick_look_window(app, path, None) {
-                Ok(()) => {
-                    if let Some(main) = app.get_webview_window("main") {
-                        let _ = main.hide();
-                    }
-                }
-                Err(_) => {
-                    // Keep the main editor visible when Quick Look cannot open.
-                    restore_main_window(app);
-                }
+/// Restore the editor and report a Quick Look failure instead of swallowing it.
+fn fail_quick_look(app: &AppHandle, message: String) -> String {
+    // Keep the main editor visible when Quick Look cannot open.
+    restore_main_window(app);
+    let _ = app.emit(
+        "rmd://quicklook-error",
+        QuickLookErrorPayload {
+            message: message.clone(),
+        },
+    );
+    message
+}
+
+/// Open Quick Look for a CLI handoff. A failure is returned to the caller so
+/// it can be stored on the launch target and shown in the main window.
+pub fn maybe_open_from_launch(app: &AppHandle, target: &LaunchTarget) -> Result<(), String> {
+    if target.kind != LaunchKind::QuickLook {
+        return Ok(());
+    }
+    let invalid = target
+        .error
+        .as_deref()
+        .map(str::to_string)
+        .or_else(|| {
+            if !target.exists {
+                Some(format!(
+                    "Quick Look path not found: {}",
+                    target.path.as_deref().unwrap_or("unknown path")
+                ))
+            } else if target.path.is_none() {
+                Some("Quick Look launch is missing a path".to_string())
+            } else {
+                None
             }
+        });
+    if let Some(message) = invalid {
+        return Err(fail_quick_look(app, message));
+    }
+    // Checked above: a Quick Look launch always has a path here.
+    let path = target.path.as_deref().unwrap_or_default();
+    match open_quick_look_window(app, path, None) {
+        Ok(()) => {
+            if let Some(main) = app.get_webview_window("main") {
+                let _ = main.hide();
+            }
+            Ok(())
         }
+        Err(err) => Err(fail_quick_look(app, err)),
     }
 }
 
@@ -282,9 +333,11 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), String> {
             }
             "quicklook" => {
                 if let Some(state) = app.try_state::<QuickLookState>() {
-                    if let Ok(guard) = state.last_path.lock() {
-                        if let Some(path) = guard.as_ref() {
-                            let _ = open_quick_look_window(app, path, None);
+                    // Snapshot under the lock and release it before opening: the
+                    // window code writes last_path again and would deadlock.
+                    if let Some(path) = take_last_open_path(&state) {
+                        if let Err(err) = open_quick_look_window(app, &path, None) {
+                            let _ = fail_quick_look(app, err);
                         }
                     }
                 }
@@ -314,7 +367,10 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{document_from_content, document_from_disk};
+    use super::{
+        document_from_content, document_from_disk, take_last_open_path, QuickLookErrorPayload,
+        QuickLookState,
+    };
 
     #[test]
     fn document_from_content_keeps_handoff_content_and_name() {
@@ -343,5 +399,68 @@ mod tests {
         assert_eq!(doc.path, path_str);
         assert_eq!(doc.content, "# Disk note\n");
         let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn take_last_open_path_releases_lock_before_returning() {
+        use std::sync::{mpsc, Arc, Barrier};
+        use std::thread;
+        use std::time::Duration;
+
+        let state = Arc::new(QuickLookState::default());
+        *state
+            .last_path
+            .lock()
+            .unwrap_or_else(|err| err.into_inner()) = Some("/tmp/last.md".to_string());
+
+        let start = Arc::new(Barrier::new(3));
+        let (taken_tx, taken_rx) = mpsc::channel();
+        let (relock_tx, relock_rx) = mpsc::channel();
+
+        let take_state = Arc::clone(&state);
+        let take_start = Arc::clone(&start);
+        let taker = thread::spawn(move || {
+            take_start.wait();
+            taken_tx
+                .send(take_last_open_path(&take_state))
+                .expect("send taken path");
+        });
+
+        let relock_state = Arc::clone(&state);
+        let relock_start = Arc::clone(&start);
+        let relocker = thread::spawn(move || {
+            relock_start.wait();
+            let guard = relock_state
+                .last_path
+                .lock()
+                .unwrap_or_else(|err| err.into_inner());
+            relock_tx.send(guard.clone()).expect("send re-locked path");
+        });
+
+        start.wait();
+        // If the snapshot helper kept the guard alive, one of these receives
+        // times out instead of hanging the whole suite.
+        let taken = taken_rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("take_last_open_path blocked");
+        let re_locked = relock_rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("last_path re-lock blocked");
+        assert_eq!(taken.as_deref(), Some("/tmp/last.md"));
+        assert_eq!(re_locked.as_deref(), Some("/tmp/last.md"));
+        taker.join().expect("taker thread panicked");
+        relocker.join().expect("relocker thread panicked");
+    }
+
+    #[test]
+    fn quick_look_error_payload_serializes_message() {
+        let payload = QuickLookErrorPayload {
+            message: "Could not read note.md".to_string(),
+        };
+        let json = serde_json::to_value(payload).expect("serialize error payload");
+        assert_eq!(
+            json,
+            serde_json::json!({ "message": "Could not read note.md" })
+        );
     }
 }

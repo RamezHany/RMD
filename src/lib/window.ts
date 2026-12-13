@@ -48,6 +48,19 @@ export async function listenForQuickLookOpen(
   });
 }
 
+export interface QuickLookErrorPayload {
+  message: string;
+}
+
+export async function listenForQuickLookError(
+  onError: (message: string) => void
+): Promise<() => void> {
+  if (!isTauriRuntime()) return () => undefined;
+  return listen<QuickLookErrorPayload>("rmd://quicklook-error", (event) => {
+    onError(event.payload.message);
+  });
+}
+
 export async function confirmDiscardChanges(fileName: string): Promise<boolean> {
   if (isTauriRuntime()) {
     return ask(`"${fileName}" has unsaved changes. Discard them?`, {

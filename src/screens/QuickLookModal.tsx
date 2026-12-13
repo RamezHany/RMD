@@ -4,6 +4,7 @@ import {
   closeQuickLookWindow,
   getCurrentWindowLabel,
   getQuickLookDocument,
+  listenForQuickLookError,
   listenForQuickLookOpen,
   promoteQuickLookToEditor,
   QuickLookDocument,
@@ -69,6 +70,7 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
     let cancelled = false;
     let disposed = false;
     let unlisten: (() => void) | undefined;
+    let unlistenError: (() => void) | undefined;
 
     const apply = (document: QuickLookDocument) => {
       if (cancelled) return;
@@ -96,6 +98,20 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
         if (!cancelled) setLoadError(errorMessage(error));
       });
 
+    void listenForQuickLookError((detail) => {
+      if (!cancelled) setLoadError(detail);
+    })
+      .then((stop) => {
+        if (disposed) {
+          stop();
+          return;
+        }
+        unlistenError = stop;
+      })
+      .catch((error) => {
+        if (!cancelled) setLoadError(errorMessage(error));
+      });
+
     if (initialPath) {
       void readMarkdownFile(initialPath)
         .then((opened) => {
@@ -110,6 +126,7 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
       cancelled = true;
       disposed = true;
       unlisten?.();
+      unlistenError?.();
     };
   }, [standalone, initialPath]);
 

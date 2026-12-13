@@ -10,10 +10,15 @@ const mocks = vi.hoisted(() => ({
   ask: vi.fn(),
   logWebviewError: vi.fn(),
   getCurrentWindow: vi.fn(),
+  listen: vi.fn(),
 }));
 
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: mocks.getCurrentWindow,
+}));
+
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: mocks.listen,
 }));
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({
@@ -29,7 +34,7 @@ vi.mock("./shell", () => ({
   logWebviewError: mocks.logWebviewError,
 }));
 
-import { finishWindowClose, performWindowAction } from "./window";
+import { finishWindowClose, listenForQuickLookError, performWindowAction } from "./window";
 import capabilities from "../../src-tauri/capabilities/default.json";
 
 beforeEach(() => {
@@ -87,6 +92,25 @@ describe("performWindowAction", () => {
       expect.any(String),
       expect.objectContaining({ kind: "error" })
     );
+  });
+});
+
+describe("listenForQuickLookError", () => {
+  it("forwards the Rust { message } payload to the callback", async () => {
+    type ErrorHandler = (event: { payload: { message: string } }) => void;
+    let handler: ErrorHandler | undefined;
+    mocks.listen.mockImplementationOnce((_event: string, callback: ErrorHandler) => {
+      handler = callback;
+      return Promise.resolve(() => undefined);
+    });
+
+    const onError = vi.fn();
+    const unlisten = await listenForQuickLookError(onError);
+
+    expect(mocks.listen).toHaveBeenCalledWith("rmd://quicklook-error", expect.any(Function));
+    handler?.({ payload: { message: "Could not open note.md" } });
+    expect(onError).toHaveBeenCalledWith("Could not open note.md");
+    unlisten();
   });
 });
 
