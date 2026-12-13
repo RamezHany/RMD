@@ -1,6 +1,6 @@
 # Contributing to RMD
 
-Thanks for your interest. RMD ships as a **v0.2.5 beta** for Windows and Linux. Contributions to the editor, preview, docs and packaging are welcome.
+Thanks for your interest. RMD ships as a **v0.2.6 beta** for Windows and Linux. Contributions to the editor, preview, docs and packaging are welcome.
 
 ## How work flows here
 

@@ -8,7 +8,7 @@
 - Offline by default: with automatic update checks off (the default), RMD makes no runtime network calls and the webview blocks outbound connections.
 - Four modes: Code, Write, Split (live preview) and Read.
 - Quick Look opens a rendered Markdown file from a file row with Ctrl+Space, from the tray, or via the `--quick-look` CLI flag.
-- Current release: v0.2.5 beta. Code signing is planned but not shipped (issue #75).
+- Current release: v0.2.6 beta. Code signing is planned but not shipped (issue #75).
 - The offline AI assistant is roadmap-only (issues #13–#15) and is not in any shipped release.
 - Built with Rust and TypeScript (Tauri 2).
 
