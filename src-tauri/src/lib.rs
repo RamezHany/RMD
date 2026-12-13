@@ -19,8 +19,11 @@ use markdown::{
 };
 use quicklook::QuickLookState;
 use serde::Serialize;
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalRect, PhysicalSize, Position, Size, State,
 };
@@ -46,6 +49,76 @@ fn is_read_only(metadata: &fs::Metadata) -> bool {
     {
         metadata.permissions().readonly()
     }
+}
+
+/// Attributes and mode bits do not capture ACLs. Probing with a write open
+/// catches a denial that would otherwise only surface on save; only a genuine
+/// permission denial counts, so a missing file or a directory stays writable.
+fn effectively_read_only(path: &Path) -> bool {
+    fs::OpenOptions::new()
+        .write(true)
+        .open(path)
+        .map(|_| false)
+        .unwrap_or_else(|err| err.kind() == io::ErrorKind::PermissionDenied)
+}
+
+/// Combined badge shown in the editor: either the metadata says read-only or
+/// an actual write probe was denied.
+fn read_only_for(path: &Path, metadata: &fs::Metadata) -> bool {
+    is_read_only(metadata) || effectively_read_only(path)
+}
+
+/// Turn an I/O failure into an actionable save message for the frontend.
+fn save_error(path: &str, err: &io::Error) -> String {
+    match err.kind() {
+        io::ErrorKind::PermissionDenied => format!(
+            "Could not save {path}: permission denied. The file may be read-only or blocked by an ACL. Use Save As to write a copy."
+        ),
+        io::ErrorKind::NotFound => format!(
+            "Could not save {path}: the containing folder does not exist. Create it or use Save As to choose an existing folder."
+        ),
+        io::ErrorKind::AlreadyExists => format!(
+            "Could not save {path}: a temporary file already exists at this location. Try again."
+        ),
+        _ => format!("Could not save {path}: {err}"),
+    }
+}
+
+static WRITE_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+/// Atomically replace `path` through a freshly created, unpredictable temp
+/// file. `create_new` refuses a pre-planted file or symlink, and the temp file
+/// is removed on every failure path.
+fn atomic_write(path: &Path, content: &str) -> io::Result<()> {
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("untitled.md");
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_nanos())
+        .unwrap_or(0);
+    let counter = WRITE_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let temp = parent.join(format!(
+        ".{name}.rmd-tmp-{}-{nanos}-{counter}",
+        std::process::id()
+    ));
+
+    let mut file = OpenOptions::new().write(true).create_new(true).open(&temp)?;
+    let result = (|| -> io::Result<()> {
+        file.write_all(content.as_bytes())?;
+        file.sync_all()?;
+        drop(file);
+        fs::rename(&temp, path)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result
 }
 
 #[derive(Debug, Serialize)]
@@ -123,27 +196,28 @@ fn read_file(
     // A file opened through this command is trusted: its directory becomes an
     // asset root so relative images in the document render.
     state.register_parent(&app, file_path);
+    let read_only = read_only_for(file_path, &metadata);
 
     Ok(FileDocument {
         path,
         name,
         content,
         size_bytes: metadata.len(),
-        read_only: is_read_only(&metadata),
+        read_only,
     })
 }
 
 fn write_file_inner(path: &str, content: &str) -> Result<(), String> {
     let file_path = Path::new(path);
-    match fs::metadata(file_path) {
-        Ok(metadata) if is_read_only(&metadata) => {
-            return Err(format!(
-                "Could not save {path}: the file is read-only. Use Save As to write a copy."
+    // Keep the fast attribute/mode rejection so an explicitly read-only file
+    // never reaches the write probe (rename could otherwise replace it).
+    if let Ok(metadata) = fs::metadata(file_path) {
+        if is_read_only(&metadata) {
+            return Err(save_error(
+                path,
+                &io::Error::new(io::ErrorKind::PermissionDenied, "file is read-only"),
             ));
         }
-        Ok(_) => {}
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-        Err(err) => return Err(format!("Could not inspect {path}: {err}")),
     }
     atomic_write::write(file_path, content.as_bytes())
 }
@@ -174,7 +248,7 @@ fn create_file(
     if let Some(parent) = file_path.parent() {
         if !parent.as_os_str().is_empty() && !parent.exists() {
             fs::create_dir_all(parent)
-                .map_err(|err| format!("Could not create directory {}: {err}", parent.display()))?;
+                .map_err(|err| save_error(&path, &err))?;
         }
     }
     state.note_self_write(&path);
@@ -466,8 +540,12 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{collect_entries, snap_rect, write_file_inner, WorkspaceEntry};
+    use super::{
+        collect_entries, effectively_read_only, read_only_for, save_error, snap_rect,
+        write_file_inner, WorkspaceEntry,
+    };
     use std::fs;
+    use std::io;
     use std::path::Path;
     use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -490,6 +568,57 @@ mod tests {
         let content = fs::read_to_string(&path).expect("read back");
         assert_eq!(content, "two");
         let _ = fs::remove_file(path);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn read_only_badge_detects_mode_0444() {
+        use std::os::unix::fs::PermissionsExt;
+        let path = temp_path("badge.md");
+        fs::write(&path, "x").expect("create file");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o444)).expect("chmod 0444");
+        let metadata = fs::metadata(&path).expect("metadata");
+        assert!(
+            read_only_for(Path::new(&path), &metadata),
+            "a 0o444 file must badge as read-only"
+        );
+
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).expect("chmod 0644");
+        let metadata = fs::metadata(&path).expect("metadata");
+        assert!(
+            !read_only_for(Path::new(&path), &metadata),
+            "a 0o644 file must badge as writable"
+        );
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn read_only_probe_ignores_missing_files() {
+        let missing = temp_path("never-created.md");
+        assert!(
+            !effectively_read_only(Path::new(&missing)),
+            "a missing file is not a permission denial"
+        );
+    }
+
+    #[test]
+    fn save_error_messages_are_actionable() {
+        let denied = save_error(
+            "/docs/note.md",
+            &io::Error::new(io::ErrorKind::PermissionDenied, "denied"),
+        );
+        assert!(denied.contains("read-only"), "{denied}");
+        assert!(denied.contains("ACL"), "{denied}");
+        assert!(denied.contains("Save As"), "{denied}");
+
+        let missing = save_error("/docs/note.md", &io::Error::from(io::ErrorKind::NotFound));
+        assert!(missing.contains("folder"), "{missing}");
+
+        let collision = save_error(
+            "/docs/note.md",
+            &io::Error::from(io::ErrorKind::AlreadyExists),
+        );
+        assert!(collision.contains("temporary"), "{collision}");
     }
 
     #[test]
