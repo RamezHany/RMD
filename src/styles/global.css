@@ -1420,6 +1420,24 @@ a:hover {
   display: flex;
 }
 
+.quicklook-truncated-notice,
+.quicklook-error {
+  flex-shrink: 0;
+  margin: 10px 24px 0;
+  padding: 8px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.quicklook-error {
+  border-style: solid;
+  border-color: rgba(255, 120, 120, 0.5);
+  color: var(--text-primary);
+}
+
 .quicklook-code-view {
   width: 100%;
   height: 100%;

@@ -549,8 +549,34 @@ pub fn render_markdown_to_html_with_base_and_roots(
     }
 }
 
-/// Render only the first `max_lines` lines. Large files otherwise create tens of
-/// thousands of preview DOM nodes, which costs seconds of layout and ~GB of memory.
+/// One megabyte of Markdown is already far more than a preview should parse;
+/// this bounds a single enormous line as well as many ordinary lines.
+pub const MAX_CHUNK_BYTES: usize = 1024 * 1024;
+
+/// Bounded prefix of `source`, stopping on a UTF-8 boundary when the byte cap
+/// cuts through a line. Returns the prefix and whether anything was left out.
+fn bounded_chunk_prefix<'a>(source: &'a str, max_lines: usize, max_bytes: usize) -> (&'a str, bool) {
+    let mut end = 0usize;
+    for (index, line) in source.split_inclusive('\n').enumerate() {
+        if index >= max_lines || end >= max_bytes {
+            break;
+        }
+        if line.len() > max_bytes - end {
+            let mut prefix = max_bytes - end;
+            while prefix > 0 && !source.is_char_boundary(end + prefix) {
+                prefix -= 1;
+            }
+            end += prefix;
+            break;
+        }
+        end += line.len();
+    }
+    (&source[..end], end < source.len())
+}
+
+/// Render only the first `max_lines` lines and at most `MAX_CHUNK_BYTES` bytes.
+/// Large files otherwise create tens of thousands of preview DOM nodes, which
+/// costs seconds of layout and ~GB of memory.
 pub fn render_markdown_chunk(
     source: &str,
     base_dir: Option<&Path>,
@@ -566,14 +592,14 @@ pub fn render_markdown_chunk_with_roots(
     roots: &AssetRootState,
 ) -> RenderedMarkdown {
     let total_lines = source.lines().count().max(1);
-    if total_lines <= max_lines {
+    let (prefix, truncated) = bounded_chunk_prefix(source, max_lines, MAX_CHUNK_BYTES);
+    if !truncated {
         return render_markdown_to_html_with_base_and_roots(source, base_dir, roots);
     }
-    let prefix: String = source.lines().take(max_lines).collect::<Vec<_>>().join("\n");
-    let mut rendered = render_markdown_to_html_with_base_and_roots(&prefix, base_dir, roots);
+    let mut rendered = render_markdown_to_html_with_base_and_roots(prefix, base_dir, roots);
     rendered.truncated = true;
     rendered.total_lines = total_lines;
-    rendered.rendered_lines = max_lines;
+    rendered.rendered_lines = prefix.lines().count();
     rendered
 }
 
@@ -583,7 +609,7 @@ mod tests {
         canonicalize_for_asset, is_unc, normalize_asset_path, render_markdown_chunk,
         render_markdown_chunk_with_roots, render_markdown_to_html,
         render_markdown_to_html_with_base, render_markdown_to_html_with_base_and_roots,
-        resolve_image_src,
+        resolve_image_src, MAX_CHUNK_BYTES,
     };
     use crate::asset_scope::AssetRootState;
     use std::fs;
@@ -869,6 +895,16 @@ mod tests {
         assert_eq!(rendered.rendered_lines, 10);
         assert!(rendered.html.contains("Line 1"));
         assert!(!rendered.html.contains("Line 100"));
+    }
+
+    #[test]
+    fn chunk_renderer_bounds_a_single_huge_line() {
+        let source = "x".repeat(MAX_CHUNK_BYTES + 4096);
+        let rendered = render_markdown_chunk(&source, None, 2000);
+        assert!(rendered.truncated);
+        assert_eq!(rendered.total_lines, 1);
+        // A single 1 MB+ line must not produce an unbounded HTML payload.
+        assert!(rendered.html.len() < MAX_CHUNK_BYTES * 2);
     }
 
     #[test]
