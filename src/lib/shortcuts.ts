@@ -61,7 +61,7 @@ export const SHORTCUT_ACTIONS = Object.keys(DEFAULT_SHORTCUTS) as ShortcutAction
 function normalizeKeyToken(token: string): string {
   const t = token.trim().toLowerCase();
   if (t === "control") return "ctrl";
-  if (t === "cmd" || t === "command" || t === "meta" || t === "super") return "meta";
+  if (t === "cmd" || t === "command" || t === "meta" || t === "super" || t === "win" || t === "windows") return "meta";
   if (t === "option") return "alt";
   if (t === "escape") return "esc";
   if (t === " ") return "space";
@@ -102,9 +102,18 @@ export function keyTokenFromCode(code: string): string | null {
   return named[code] ?? null;
 }
 
+/** #195: Ctrl and Meta are distinct modifiers, named per platform when recording. */
+function isMacPlatform(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const platform = (navigator as Navigator & { userAgentData?: { platform?: string } })
+    .userAgentData?.platform ?? navigator.platform;
+  return /mac|iphone|ipad|ipod/i.test(platform ?? "");
+}
+
 export function formatShortcutEvent(e: KeyboardEvent): string {
   const parts: string[] = [];
-  if (e.ctrlKey || e.metaKey) parts.push("Ctrl");
+  if (e.ctrlKey) parts.push("Ctrl");
+  if (e.metaKey) parts.push(isMacPlatform() ? "Cmd" : "Win");
   if (e.altKey) parts.push("Alt");
   if (e.shiftKey) parts.push("Shift");
 
@@ -122,14 +131,16 @@ export function eventMatchesShortcut(e: KeyboardEvent, chord: string): boolean {
   const wanted = chord.split("+").map(normalizeKeyToken).filter(Boolean);
   if (wanted.length === 0) return false;
 
-  const needCtrl = wanted.includes("ctrl") || wanted.includes("meta");
+  // #195: Ctrl and Meta must match separately. Win+S must not fire Ctrl+S.
+  const needCtrl = wanted.includes("ctrl");
+  const needMeta = wanted.includes("meta");
   const needShift = wanted.includes("shift");
   const needAlt = wanted.includes("alt");
   const keyToken = wanted.find((p) => !["ctrl", "meta", "shift", "alt"].includes(p));
   if (!keyToken) return false;
 
-  const ctrlOrMeta = e.ctrlKey || e.metaKey;
-  if (needCtrl !== ctrlOrMeta) return false;
+  if (needCtrl !== e.ctrlKey) return false;
+  if (needMeta !== e.metaKey) return false;
   if (needShift !== e.shiftKey) return false;
   if (needAlt !== e.altKey) return false;
 
@@ -154,4 +165,22 @@ export function findShortcutConflicts(
 
 export function mergeShortcuts(raw?: Partial<ShortcutMap> | null): ShortcutMap {
   return { ...DEFAULT_SHORTCUTS, ...(raw ?? {}) };
+}
+
+// #187: a chord captured by a recorder must never run its app action. A shared
+// flag lets the global capture-phase handler stand down while recording.
+let recordingCount = 0;
+
+export function isRecordingShortcut(): boolean {
+  return recordingCount > 0;
+}
+
+export function startShortcutRecording(): () => void {
+  recordingCount += 1;
+  let active = true;
+  return () => {
+    if (!active) return;
+    active = false;
+    recordingCount = Math.max(0, recordingCount - 1);
+  };
 }

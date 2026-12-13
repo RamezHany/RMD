@@ -22,7 +22,11 @@ import {
 } from "./lib/bridge";
 import { ErrorScreen } from "./screens/ErrorScreen";
 import { LoadingIndicator } from "./components/LoadingIndicator";
-import { ShortcutAction, eventMatchesShortcut } from "./lib/shortcuts";
+import {
+  ShortcutAction,
+  eventMatchesShortcut,
+  isRecordingShortcut,
+} from "./lib/shortcuts";
 import { isInteractiveControl } from "./lib/quicklook";
 
 class RmdErrorBoundary extends Component<
@@ -189,6 +193,9 @@ function RmdShell() {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      // #187: a recorder owns the keyboard while capturing; never run an app action.
+      if (isRecordingShortcut()) return;
+
       // Editors and the webview may mark chords as handled in the bubble phase;
       // capture them first so app shortcuts such as Ctrl+S still run.
       if (e.key === "Escape" && quickLookFile && !isInteractiveControl(e.target)) {
@@ -222,7 +229,7 @@ function RmdShell() {
 
         // Don't steal printable chords while typing in fields or the editor.
         // Only chorded shortcuts (Ctrl/Meta/Alt) may fire there.
-        const chorded = /ctrl|meta|alt/i.test(chord);
+        const chorded = /ctrl|meta|cmd|win|alt/i.test(chord);
         if (!chorded && typingInField) {
           continue;
         }
