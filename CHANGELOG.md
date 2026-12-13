@@ -1,5 +1,50 @@
 # Changelog
 
+## v0.2.6 — 2026-12-13
+
+Beta hardening release: security, file handling, Quick Look, OS integration, packaging and CI.
+
+### Added
+- Opt-in automatic update checks, off by default; the app stays fully offline with the default settings (#162)
+- Machine-readable identity, FAQ JSON-LD and AI-crawler policy, plus complete Pages head metadata, social cards and crawl files (#261, #262)
+- Vitest and node:test suites and ESLint in CI, including the round-trip guard (#150, #163, #260)
+- GPG-signed Linux release checksums (SHA256SUMS) and a single publish job for all release assets (#248)
+- Dedicated `release-linux.yml` workflow alongside the Windows release job (#251)
+
+### Changed
+- WebView2 runtime embedded in the Windows NSIS installer so setup needs no internet (#178)
+- Published product copy refreshed to current facts and screenshots regenerated (#249)
+- Windows release publishing consolidated into one job per tag, and Linux packaging CI hardened with desktop-entry assertions and a headless AppImage smoke test (#248, #251)
+- Dependency advisories resolved (serde_json 1.0.157), lockfiles refreshed and an advisory check added to CI (#263)
+- Changelog asset ids deduplicated and unused SVG assets removed (#264)
+- Rust and frontend modules split for maintainability (#160, #261, #262)
+
+### Fixed
+- Browser preview no longer hangs on fenced code blocks with info strings or four-backtick fences (#168)
+- Closing the app with "Run in background" off now exits the process (#167)
+- Undo after tab switches and watcher reloads no longer corrupts edits; partial watcher failures no longer stop file watching (#246)
+- Quick Look launch chain: tray action no longer deadlocks, failed launches show an actionable error, and `--quick-look` works after the file path (#253)
+- Quick Look reads large files in bounded chunks, traps focus, uses native path separators, reads from disk on fallback and shows platform-correct hints (#254)
+- Windows `.md` association restores the prior handler on uninstall and leaves a single ProgId; NSIS PATH registration is guarded and removable (#247, #258)
+- Linux `.md` association writes one consistent desktop entry, honours `XDG_DATA_HOME`, sets both MIME defaults and can be disabled (#250)
+- Recent-document registration no longer flashes a PowerShell console on Windows (#198)
+- Error log lines are capped and rotated atomically; effective write access is probed so ACL-protected files show a read-only badge (#204, #205)
+- Conflict "Close tab" no longer asks twice and all external links follow one confirmation policy (#207)
+- Shortcuts no longer record unwanted actions and render live labels; keyboard access, bidi isolation, preview contrast and fallback link escaping corrected (#252, #255, #256, #259)
+- Editor render state, Write-mode outline navigation and incremental code-block highlighting corrected (#257, #171)
+- Pages deploys retry transient failures and report failures on the commit (#260)
+
+### Security
+- Asset protocol scope replaced with runtime-registered roots; absolute paths, `..` escapes and UNC paths outside those roots are rejected (#166)
+- All file commands now canonicalize paths and reject escapes from the workspace and opened documents (#173)
+- Atomic saves use randomized temp files and `create_new` so pre-planted symlinks cannot redirect writes, and preserve file permissions (#245)
+- Remote images remain blocked and single-letter drive paths stay valid through the sanitizer (#151)
+
+### Guarantees
+- No AI features, no runtime network calls, no design changes beyond the issues listed above
+- GitHub releases stay marked as beta prereleases
+- Code signing / SmartScreen Unknown publisher remains an owner decision (#75)
+
 ## v0.2.5 — 2026-12-05
 
 Beta follow-up: toolbar cleanup, editor-state fixes and mixed-direction text.
