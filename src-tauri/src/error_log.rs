@@ -72,15 +72,21 @@ pub fn get_diagnostics() -> Result<String, String> {
     let Some(path) = LOG_PATH.get() else {
         return Ok("Error log is not initialised yet.".to_string());
     };
+    // Show the active location so users can find the log on Windows, Linux
+    // (XDG) and the temporary-directory fallback alike.
+    let location = format!("Error log: {}", path.display());
     if !path.exists() {
-        return Ok("No errors logged yet.".to_string());
+        return Ok(format!("{location}\nNo errors logged yet."));
     }
     let raw = fs::read_to_string(path).map_err(|err| format!("Could not read error log: {err}"))?;
     let tail: Vec<&str> = raw.lines().rev().take(100).collect();
     if tail.is_empty() {
-        return Ok("No errors logged yet.".to_string());
+        return Ok(format!("{location}\nNo errors logged yet."));
     }
-    Ok(tail.into_iter().rev().collect::<Vec<_>>().join("\n"))
+    Ok(format!(
+        "{location}\n{}",
+        tail.into_iter().rev().collect::<Vec<_>>().join("\n")
+    ))
 }
 
 fn append(line: &str) {

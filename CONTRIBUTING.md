@@ -1,6 +1,6 @@
 # Contributing to RMD
 
-Thanks for your interest. RMD is in **pre-alpha** (spec stage), so the most valuable contributions right now are ideas, issues, and discussion.
+Thanks for your interest. RMD ships as a **v0.2.5 beta** for Windows and Linux. Contributions to the editor, preview, docs and packaging are welcome.
 
 ## How work flows here
 
@@ -8,9 +8,9 @@ Thanks for your interest. RMD is in **pre-alpha** (spec stage), so the most valu
 2. **One branch per issue** (`fix/...`, `feat/...`, `docs/...`). Never commit directly to `main`.
 3. **Conventional Commits** — `fix: ...`, `feat: ...`, `docs: ...`, `chore: ...`.
 4. **Pull requests with evidence.** Link the issue (`Closes #N`) and show how you verified the change.
-5. **Reviews are the maintainer's.** PRs stay open until reviewed — please don't expect instant merges, and never force-push after a review starts.
+5. **Pull requests stay open until reviewed** by the maintainer; never force-push after a review starts.
 
-## Development setup (once the scaffold lands)
+## Development setup
 
 - Rust (stable) — https://rustup.rs
 - Node.js 20+
@@ -19,12 +19,27 @@ Thanks for your interest. RMD is in **pre-alpha** (spec stage), so the most valu
 ```bash
 git clone https://github.com/RamezHany/RMD.git
 cd RMD
-npm install
+npm ci
 npm run tauri dev
 ```
 
+## Checks before opening a pull request
+
+CI runs these on Linux, Windows and macOS (see `.github/workflows/ci.yml`):
+
+```bash
+npm run lint
+npx tsc --noEmit
+npm test
+npm run build
+cd src-tauri && cargo test
+```
+
+A Tauri release build (`npm run tauri build -- --ci`) is also checked in CI.
+
 ## Ground rules
 
-- The assistant model is **offline-only** — contributions must not add network calls to it.
-- Model weights (`*.gguf`) are never committed; they are downloaded or built locally.
+- RMD is **offline by default**. Contributions must not add runtime network calls; the webview keeps `connect-src 'none'`. Optional update checks are the only exception.
+- Current releases ship **no AI features**. The offline assistant is roadmap-only (issues #13–#15); no model weights (`*.gguf`) are committed.
 - Performance is a feature: opening a 1 MB Markdown file must stay under one second.
+- Keep the Sponsor/Star buttons and `.github/FUNDING.yml` intact on the README and Pages site.

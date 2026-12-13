@@ -4,13 +4,13 @@
 
 ## The product in one line
 
-A cross-platform (Windows / macOS / Linux) Markdown editor and viewer specialized in README files, with a built-in mini model that runs fully offline and helps design and format the document. Not a general-purpose editor — an editor with an opinion.
+A cross-platform Markdown editor and viewer specialized in README files, with a GitHub-faithful preview, four editing modes and no network calls by default. Not a general-purpose editor — an editor with an opinion.
 
 ## Why Rust — Tauri
 
 - ~10 MB app size instead of Electron's ~150 MB.
 - The native WebView renders HTML and SVG exactly like a browser — a hard requirement for faithful README preview (badges, shields).
-- A Rust core: safety and speed for file handling, plus direct llama.cpp bindings for local model inference.
+- A Rust core: safety and speed for file handling. (Local model inference is roadmap-only; see below.)
 - The name works in the terminal: `rmd file.md`.
 
 ## Stack
@@ -19,8 +19,8 @@ A cross-platform (Windows / macOS / Linux) Markdown editor and viewer specialize
 - **UI:** TypeScript + React + CodeMirror 6
 - **Markdown rendering:** pulldown-cmark (Rust) + ammonia sanitization → safe preview HTML
 - **File watching:** the `notify` crate — live preview refresh on external changes
-- **Model:** llama.cpp via llama-cpp-2 bindings — Qwen2.5-Coder-1.5B in GGUF (Q4 ≈ 1 GB), CPU-only, 100% offline
-- **Fine-tuning:** LoRA on (plain README → designed README) pairs
+- **Model (roadmap only, not shipped):** llama.cpp via llama-cpp-2 bindings — Qwen2.5-Coder-1.5B in GGUF (Q4 ≈ 1 GB), CPU-only, 100% offline
+- **Fine-tuning (roadmap only):** LoRA on (plain README → designed README) pairs
 
 ## v1 scope — what actually gets built
 
@@ -37,10 +37,10 @@ A cross-platform (Windows / macOS / Linux) Markdown editor and viewer specialize
 0. Tauri scaffold + a window that opens a file.
 1. Viewer: rendering + TOC + themes.
 2. Editor: CodeMirror + live preview + autosave → **v0.1 release (editor & viewer — no AI).**
-3. Model integration (post-v0.1): local inference + suggestions UI with diffs.
-4. Fine-tune (post-v0.1): dataset + LoRA + evaluation.
+3. Model integration (roadmap, issues #13–#15 — not shipped): local inference + section-level suggestion UI with accept/reject diffs.
+4. Fine-tune (roadmap, issue #15): dataset + LoRA + offline evaluation.
 
 ## Hard rules
 
-- The model is **always offline** — the assistant makes no network calls, ever.
+- If a future assistant ships, it must be **offline** — no network calls, ever. Current releases contain no AI features.
 - **Performance before decoration:** opening a 1 MB file in under a second is a fixed target.

@@ -95,7 +95,7 @@ The full UI/UX is designed in Figma, in the RH brand (navy, silver, blue):
 
 **[RMD — App UI Design (Figma)](https://www.figma.com/design/kWLJEE0qfOL4nXtrFwrmHD)**
 
-- **App** — Welcome, the editor (Code · Write · Split · Read modes), the viewer, **Quick Look** (in-app shortcut on a file, or `rmd --quick-look file.md` — the rendered page opens instantly), first-run setup, and settings.
+- **App** — Welcome, the editor (Code · Write · Split · Read modes), the viewer, **Quick Look** (select a .md file and press Ctrl+Space, or run `rmd --quick-look file.md` — the rendered page opens instantly), first-run setup, and settings.
 - **Web** — the landing page, and the documentation site design (the docs cover both the product and the project's code structure).
 
 The current screens ship without the AI assistant, exactly as the release note above says.
