@@ -9,40 +9,143 @@ VIAddVersionKey "InternalName" "RMD"
 VIAddVersionKey "Comments" "Offline Markdown editor and viewer. No AI, no telemetry."
 VIAddVersionKey "LegalTrademarks" "RMD is a trademark of Ramez Hany (Syncode)."
 
-; Per-user file association: ProgId, Open With entry, and Default Apps capability.
+; #247: one RMD-owned ProgId, registered per-user. Tauri's generated generic
+; "Markdown" association is disabled for Windows in tauri.windows.conf.json so
+; there is no duplicate ProgId. installMode is currentUser, so every write goes
+; to HKCU\Software\Classes rather than HKCR (and never to UserChoice).
+!define RMD_PROGID "RMD.Markdown"
+!define RMD_BACKUP_KEY "Software\RamezHany\RMD\FileAssocBackup"
+!define RMD_SETTINGS_PATH "$APPDATA\com.ramezhany.rmd\settings.json"
+
+; Tauri includes StrFunc.nsh before the hooks but instantiates only StrCase and
+; StrLoc. NSIS 3.13 keeps StrStr in StrFunc, so instantiate it once here at
+; global scope; no extra !include is needed.
+!ifdef STRFUNC
+  ${Using:StrFunc} StrStr
+!endif
+
+Var RMD_SET_DEFAULT_MD
+Var RMD_BACKUP_MD
+Var RMD_BACKUP_MARKDOWN
+Var RMD_CURRENT_DEFAULT
+Var RMD_LEGACY_COMMAND
+Var RMD_LEGACY_MATCH
+Var RMD_SETTINGS_FILE
+Var RMD_SETTINGS_LINE
+Var RMD_SETTINGS_MATCH
+
+; The "Set RMD as default for .md" switch decides whether setup claims the
+; default. Missing setting means enabled (the app's default); an explicit
+; false leaves the user's current default untouched.
+!macro RMD_READ_SET_DEFAULT_MD
+  StrCpy $RMD_SET_DEFAULT_MD "1"
+  IfFileExists "${RMD_SETTINGS_PATH}" rmd_read_settings_open rmd_read_settings_done
+  rmd_read_settings_open:
+    ClearErrors
+    FileOpen $RMD_SETTINGS_FILE "${RMD_SETTINGS_PATH}" r
+    IfErrors rmd_read_settings_done
+  rmd_read_settings_loop:
+    FileRead $RMD_SETTINGS_FILE $RMD_SETTINGS_LINE
+    IfErrors rmd_read_settings_close
+    ${StrStr} $RMD_SETTINGS_MATCH $RMD_SETTINGS_LINE `"setDefaultAppForMd"`
+    StrCmp $RMD_SETTINGS_MATCH "" rmd_read_settings_loop
+    ${StrStr} $RMD_SETTINGS_MATCH $RMD_SETTINGS_LINE "false"
+    StrCmp $RMD_SETTINGS_MATCH "" rmd_read_settings_close
+    StrCpy $RMD_SET_DEFAULT_MD "0"
+  rmd_read_settings_close:
+    FileClose $RMD_SETTINGS_FILE
+    ClearErrors
+  rmd_read_settings_done:
+!macroend
+
+; Put back a backed-up default only while it still points at EXPECTED. This
+; keeps another app's default and Windows' hash-protected UserChoice intact.
+!macro RMD_RESTORE_DEFAULT EXT EXPECTED BACKUP_VALUE LABEL
+  ReadRegStr $RMD_CURRENT_DEFAULT HKCU "Software\Classes\${EXT}" ""
+  StrCmp $RMD_CURRENT_DEFAULT "${EXPECTED}" 0 ${LABEL}_done
+    StrCmp ${BACKUP_VALUE} "" ${LABEL}_delete
+      WriteRegStr HKCU "Software\Classes\${EXT}" "" ${BACKUP_VALUE}
+      Goto ${LABEL}_done
+    ${LABEL}_delete:
+      DeleteRegValue HKCU "Software\Classes\${EXT}" ""
+  ${LABEL}_done:
+!macroend
+
+; Older installers left a generic "Markdown" ProgId behind. Remove it only if
+; its open command points at this install, then restore the default that was
+; backed up before setup ran (relevant on upgrades).
+!macro RMD_CLEANUP_LEGACY_PROGID LABEL
+  ReadRegStr $RMD_LEGACY_COMMAND HKCU "Software\Classes\Markdown\shell\open\command" ""
+  ; Exact match: both the legacy hook and Tauri's generated association wrote
+  ; this command. Avoids StrStr (whose function is install-only in NSIS).
+  StrCmp $RMD_LEGACY_COMMAND '"$INSTDIR\rmd.exe" "%1"' 0 ${LABEL}_skip
+
+    ReadRegStr $RMD_BACKUP_MD HKCU "${RMD_BACKUP_KEY}" ".md"
+    !insertmacro RMD_RESTORE_DEFAULT ".md" "Markdown" $RMD_BACKUP_MD ${LABEL}_legacy_md
+    ReadRegStr $RMD_BACKUP_MARKDOWN HKCU "${RMD_BACKUP_KEY}" ".markdown"
+    !insertmacro RMD_RESTORE_DEFAULT ".markdown" "Markdown" $RMD_BACKUP_MARKDOWN ${LABEL}_legacy_markdown
+
+    DeleteRegValue HKCU "Software\Classes\.md\OpenWithProgids" "Markdown"
+    DeleteRegValue HKCU "Software\Classes\.markdown\OpenWithProgids" "Markdown"
+    DeleteRegKey HKCU "Software\Classes\Markdown"
+  ${LABEL}_skip:
+!macroend
+
+!macro NSIS_HOOK_PREINSTALL
+  ; Remember what the user had before setup touched the defaults.
+  ReadRegStr $RMD_BACKUP_MD HKCU "Software\Classes\.md" ""
+  WriteRegStr HKCU "${RMD_BACKUP_KEY}" ".md" "$RMD_BACKUP_MD"
+  ReadRegStr $RMD_BACKUP_MARKDOWN HKCU "Software\Classes\.markdown" ""
+  WriteRegStr HKCU "${RMD_BACKUP_KEY}" ".markdown" "$RMD_BACKUP_MARKDOWN"
+!macroend
+
 !macro NSIS_HOOK_POSTINSTALL
-  WriteRegStr HKCR ".md" "" "RMD.Markdown"
-  WriteRegStr HKCR ".markdown" "" "RMD.Markdown"
-  WriteRegStr HKCR "RMD.Markdown" "" "Markdown Document"
-  WriteRegStr HKCR "RMD.Markdown\DefaultIcon" "" "$INSTDIR\rmd.exe,0"
-  WriteRegStr HKCR "RMD.Markdown\shell\open\command" "" '"$INSTDIR\rmd.exe" "%1"'
+  ; ProgId, Open With entry, and Default Apps capability for .md/.markdown.
+  WriteRegStr HKCU "Software\Classes\${RMD_PROGID}" "" "Markdown Document"
+  WriteRegStr HKCU "Software\Classes\${RMD_PROGID}\DefaultIcon" "" "$INSTDIR\rmd.exe,0"
+  WriteRegStr HKCU "Software\Classes\${RMD_PROGID}\shell\open\command" "" '"$INSTDIR\rmd.exe" "%1"'
   WriteRegStr HKCU "Software\Classes\Applications\rmd.exe" "" "RMD Markdown editor"
   WriteRegStr HKCU "Software\Classes\Applications\rmd.exe\shell\open\command" "" '"$INSTDIR\rmd.exe" "%1"'
   WriteRegStr HKCU "Software\Classes\Applications\rmd.exe\SupportedTypes" ".md" ""
   WriteRegStr HKCU "Software\Classes\Applications\rmd.exe\SupportedTypes" ".markdown" ""
   WriteRegStr HKCU "Software\Classes\Applications\rmd.exe\Capabilities" "ApplicationName" "RMD"
   WriteRegStr HKCU "Software\Classes\Applications\rmd.exe\Capabilities" "ApplicationDescription" "RMD is a fast, private Markdown editor and viewer."
-  WriteRegStr HKCU "Software\Classes\Applications\rmd.exe\Capabilities\FileAssociations" ".md" "RMD.Markdown"
-  WriteRegStr HKCU "Software\Classes\Applications\rmd.exe\Capabilities\FileAssociations" ".markdown" "RMD.Markdown"
+  WriteRegStr HKCU "Software\Classes\Applications\rmd.exe\Capabilities\FileAssociations" ".md" "${RMD_PROGID}"
+  WriteRegStr HKCU "Software\Classes\Applications\rmd.exe\Capabilities\FileAssociations" ".markdown" "${RMD_PROGID}"
   WriteRegStr HKCU "Software\RegisteredApplications" "RMD" "Software\Classes\Applications\rmd.exe\Capabilities"
-!macroend
+  WriteRegStr HKCU "Software\Classes\.md\OpenWithProgids" "${RMD_PROGID}" ""
+  WriteRegStr HKCU "Software\Classes\.markdown\OpenWithProgids" "${RMD_PROGID}" ""
 
-!macro NSIS_HOOK_PREINSTALL
+  !insertmacro RMD_CLEANUP_LEGACY_PROGID rmd_postinst
+
+  !insertmacro RMD_READ_SET_DEFAULT_MD
+  StrCmp $RMD_SET_DEFAULT_MD "1" 0 rmd_postinst_keep_default
+    WriteRegStr HKCU "Software\Classes\.md" "" "${RMD_PROGID}"
+    WriteRegStr HKCU "Software\Classes\.markdown" "" "${RMD_PROGID}"
+  rmd_postinst_keep_default:
+
+  !insertmacro UPDATEFILEASSOC
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
-  ReadRegStr $0 HKCR ".md" ""
-  StrCmp $0 "RMD.Markdown" 0 rmd_skip_md
-    DeleteRegValue HKCR ".md" ""
-  rmd_skip_md:
-  ReadRegStr $0 HKCR ".markdown" ""
-  StrCmp $0 "RMD.Markdown" 0 rmd_skip_markdown
-    DeleteRegValue HKCR ".markdown" ""
-  rmd_skip_markdown:
-  DeleteRegKey HKCR "RMD.Markdown"
+  ; Read the backup before its key is removed.
+  ReadRegStr $RMD_BACKUP_MD HKCU "${RMD_BACKUP_KEY}" ".md"
+  ReadRegStr $RMD_BACKUP_MARKDOWN HKCU "${RMD_BACKUP_KEY}" ".markdown"
+
+  ; Undo our default only where it is still ours.
+  !insertmacro RMD_RESTORE_DEFAULT ".md" "${RMD_PROGID}" $RMD_BACKUP_MD rmd_postuninst_own_md
+  !insertmacro RMD_RESTORE_DEFAULT ".markdown" "${RMD_PROGID}" $RMD_BACKUP_MARKDOWN rmd_postuninst_own_markdown
+  !insertmacro RMD_CLEANUP_LEGACY_PROGID rmd_postuninst
+
+  DeleteRegKey HKCU "${RMD_BACKUP_KEY}"
+  DeleteRegKey HKCU "Software\Classes\${RMD_PROGID}"
   DeleteRegKey HKCU "Software\Classes\Applications\rmd.exe"
   DeleteRegValue HKCU "Software\RegisteredApplications" "RMD"
+  DeleteRegValue HKCU "Software\Classes\.md\OpenWithProgids" "${RMD_PROGID}"
+  DeleteRegValue HKCU "Software\Classes\.markdown\OpenWithProgids" "${RMD_PROGID}"
+
+  !insertmacro UPDATEFILEASSOC
 !macroend

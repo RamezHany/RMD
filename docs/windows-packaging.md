@@ -2,17 +2,32 @@
 
 ## Configured in-repo
 - Official RH Navy icons under `src-tauri/icons/` (`icon.ico`, `icon.icns`, PNG sizes)
-- Bundle metadata, `.md`/`.markdown` file associations, NSIS current-user installer, WiX language
-- `tauri.windows.conf.json` makes NSIS the explicit Windows bundle target; other platforms
-  keep `targets: "all"` from `tauri.conf.json`
+- Bundle metadata, `.md`/`.markdown` file associations in the base config (kept for
+  Linux/macOS), NSIS current-user installer, WiX language
+- `tauri.windows.conf.json` makes NSIS the explicit Windows bundle target and sets
+  `bundle.fileAssociations: null`; JSON merge-patch drops the base association on Windows so
+  Tauri does not generate its generic `Markdown` ProgId. Other platforms keep the base
+  associations from `tauri.conf.json`
 - Release profile: LTO + strip + size optimization (`src-tauri/Cargo.toml`)
 
-## Windows `.exe` + `.md` handler (#30)
-- `bundle.fileAssociations` registers `md` and `markdown` as "Markdown Document", role `Editor`,
-  MIME type `text/markdown`.
+## Windows `.exe` + `.md` handler (#30, #247)
+- The base `bundle.fileAssociations` registers `md` and `markdown` as "Markdown Document",
+  role `Editor`, MIME type `text/markdown` (Linux/macOS). On Windows the custom hook registers
+  exactly one ProgId, `RMD.Markdown`: DefaultIcon, `shell\open\command`, `Applications\rmd.exe`
+  capabilities/SupportedTypes, `RegisteredApplications`, and `OpenWithProgids` for both
+  extensions. A legacy generic `Markdown` ProgId from older installers is removed only when
+  its open command points at `$INSTDIR\rmd.exe`.
 - NSIS `installMode: currentUser` keeps the install per-user: no administrator prompt, and
-  Explorer associations are written under `HKCU`. Uninstall uses the default NSIS removal of
-  those registry entries; there are no custom installer hooks that would leave them behind.
+  every association write goes to `HKCU\Software\Classes` (never `HKCR`).
+- Setup saves the previous `.md`/`.markdown` defaults under
+  `HKCU\Software\RamezHany\RMD\FileAssocBackup`. On uninstall, a default is restored only
+  while it still points at `RMD.Markdown`; then the backup key, ProgId, Applications key,
+  `RegisteredApplications` value and `OpenWithProgids` values are removed.
+- The in-app **Set RMD as default for .md** switch is read from
+  `%APPDATA%\com.ramezhany.rmd\settings.json` during setup: absent/`true` claims the default,
+  explicit `false` leaves the current default alone. RMD appears in Open With / Default apps,
+  but Windows Settings controls the final default: the hash-protected `UserChoice` value is
+  never touched, so the user can change it back.
 - A path in argv (what Explorer passes on double-click) is parsed by the same `parse_launch_args`
   function as `rmd file.md`. On a cold start the frontend reads that initial target from Rust
   and opens the file instead of the welcome screen.
@@ -43,11 +58,15 @@ and document measured installer/binary sizes in the GitHub Release notes.
    `src-tauri/target/release/bundle/nsis/RMD_*_setup.exe`.
 2. Run that installer as a standard user; confirm no admin/UAC elevation and a per-user install.
 3. In Explorer, check the `.md` and `.markdown` type description is "Markdown Document" and
-   RMD is offered in "Open with"; double-click a `.md` file and confirm it opens directly in the
-   editor, not the welcome screen.
+   RMD is offered in "Open with" (one RMD entry, no duplicate `Markdown` ProgId). After making
+   RMD the default in Windows Settings, double-click a `.md` file and confirm it opens directly
+   in the editor, not the welcome screen; with the in-app default switch off, confirm setup did
+   not replace the previous default.
 4. With RMD already running (including minimized or tray-only), double-click a second `.md` file;
    confirm no second window appears and the new file opens as a tab in the existing window.
-5. Uninstall RMD and confirm Explorer no longer associates `.md`/`.markdown` with it.
+5. Uninstall RMD and confirm its ProgId, backup key, Open With / Default apps entries and
+   `OpenWithProgids` values are gone, and the previous default is restored when it still
+   pointed at `RMD.Markdown`.
 
 ## SmartScreen / code signing (#75, #112)
 The published NSIS installer is **not Authenticode-signed**. Windows Defender SmartScreen
