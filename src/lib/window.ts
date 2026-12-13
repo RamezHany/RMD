@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, message } from "@tauri-apps/plugin-dialog";
-import { registerOpenedFile } from "./files";
+import { isMarkdownFileName, registerOpenedFile } from "./files";
 import { isTauriRuntime } from "./runtime";
 import { logWebviewError } from "./shell";
 
@@ -152,9 +152,7 @@ export async function listenForNativeFileDrops(
   }
   const unlisten = await getCurrentWindow().onDragDropEvent((event) => {
     if (event.payload.type === "drop") {
-      const paths = event.payload.paths.filter((path) =>
-        /\.(md|markdown)$/i.test(path)
-      );
+      const paths = event.payload.paths.filter((path) => isMarkdownFileName(path));
       if (paths.length > 0) {
         onPaths(paths);
       }

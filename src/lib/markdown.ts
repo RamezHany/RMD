@@ -59,14 +59,15 @@ function formatInline(raw: string): string {
     if (!safeSrc) {
       return `<span class="badge-fallback">[${alt}]</span>`;
     }
-    return `<img src="${escapeHtml(safeSrc)}" alt="${alt}" />`;
+    // `out` (and therefore `safeSrc`) is already HTML-escaped above.
+    return `<img src="${safeSrc}" alt="${alt}" />`;
   });
   // Links: [label](href)
   out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, label: string, href: string) => {
     const cleanHref = href.trim();
     const allowed = cleanHref.startsWith("#") || cleanHref.startsWith("https://") || cleanHref.startsWith("http://");
     return allowed
-      ? `<a href="${escapeHtml(cleanHref)}" rel="noopener noreferrer">${label}</a>`
+      ? `<a href="${cleanHref}" rel="noopener noreferrer">${label}</a>`
       : label;
   });
   out = out.replace(/`([^`]+)`/g, "<code>$1</code>");

@@ -2,6 +2,7 @@ import { useState } from "react";
 import rmdMonogramUrl from "../assets/rmd-monogram.svg";
 import { flattenWorkspaceFiles } from "../data/sampleWorkspace";
 import { useAppState } from "../state/appStore";
+import { NON_MARKDOWN_DROP_MESSAGE, isMarkdownFileName } from "../lib/files";
 
 function formatRecentAge(openedAt: number): string {
   const minutes = Math.max(1, Math.round((Date.now() - openedAt) / 60000));
@@ -24,6 +25,7 @@ export function WelcomeScreen() {
     clearLaunchNotice,
   } = useAppState();
   const [dragOver, setDragOver] = useState(false);
+  const [dropError, setDropError] = useState<string | null>(null);
 
   const fallbackRecent = flattenWorkspaceFiles(files).slice(0, 3);
   const recentRows =
@@ -48,6 +50,13 @@ export function WelcomeScreen() {
     setDragOver(false);
     const file = e.dataTransfer.files?.[0];
     if (!file) return;
+    // #244: match the native drop filter in every runtime.
+    if (!isMarkdownFileName(file.name)) {
+      setDropError(NON_MARKDOWN_DROP_MESSAGE);
+      window.setTimeout(() => setDropError(null), 4000);
+      return;
+    }
+    setDropError(null);
     const text = await file.text();
     openDroppedFile(file.name, text);
   };
@@ -68,6 +77,11 @@ export function WelcomeScreen() {
       {launchNotice && (
         <p className="welcome-drop-hint" role="alert" onClick={clearLaunchNotice}>
           {launchNotice}
+        </p>
+      )}
+      {dropError && (
+        <p className="welcome-drop-hint" role="alert" onClick={() => setDropError(null)}>
+          {dropError}
         </p>
       )}
 

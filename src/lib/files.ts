@@ -252,3 +252,13 @@ export async function registerRecentDocument(path: string): Promise<void> {
     // Recent-doc registration is optional; the in-app list still works.
   }
 }
+
+// #244: one extension filter for native and HTML5 file drops.
+export const MARKDOWN_FILE_PATTERN = /\.(md|markdown)$/i;
+
+export function isMarkdownFileName(name: string): boolean {
+  return MARKDOWN_FILE_PATTERN.test(name);
+}
+
+export const NON_MARKDOWN_DROP_MESSAGE =
+  "Only .md or .markdown files can be dropped into RMD.";

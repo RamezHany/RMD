@@ -121,6 +121,12 @@ describe("renderMarkdownOfflineFallback", () => {
     );
   });
 
+  it("escapes link query strings exactly once (#206)", () => {
+    const result = renderMarkdownOfflineFallback("[x](https://a.test/?a=1&b=2)");
+    expect(result.html).toContain('<a href="https://a.test/?a=1&amp;b=2"');
+    expect(result.html).not.toContain("&amp;amp;");
+  });
+
   it("deduplicates heading slugs", () => {
     const result = renderMarkdownOfflineFallback("# Same\n\n# Same");
 
