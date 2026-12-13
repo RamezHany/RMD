@@ -1,6 +1,11 @@
 use std::fs;
+#[cfg(target_os = "windows")]
+use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
+
+#[cfg(target_os = "windows")]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[tauri::command]
 pub fn set_launch_at_login(enabled: bool) -> Result<(), String> {
@@ -79,10 +84,22 @@ fn ps_quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', "''"))
 }
 
+/// The PowerShell argument list shared by every local shell call.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+fn powershell_args(script: &str) -> [&str; 4] {
+    ["-NoProfile", "-NonInteractive", "-Command", script]
+}
+
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 fn run_powershell(script: &str, action: &str) -> Result<(), String> {
-    let output = Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+    let mut command = Command::new("powershell");
+    command.args(powershell_args(script));
+    #[cfg(windows)]
+    {
+        // Match quicklook.rs: never flash a console window for local shell calls.
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    let output = command
         .output()
         .map_err(|e| format!("Could not {action}: {e}"))?;
     if !output.status.success() {
@@ -177,11 +194,28 @@ fn dirs_fallback() -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+    use super::powershell_args;
     use super::ps_quote;
+    #[cfg(target_os = "windows")]
+    use super::CREATE_NO_WINDOW;
 
     #[test]
     fn powershell_paths_are_quoted_without_breaking_out() {
         assert_eq!(ps_quote("C:\\Program Files\\RMD\\rmd.exe"), "'C:\\Program Files\\RMD\\rmd.exe'");
         assert_eq!(ps_quote("O'Brien.md"), "'O''Brien.md'");
+    }
+
+    #[test]
+    fn powershell_arguments_are_unchanged() {
+        assert_eq!(
+            powershell_args("Write-Output 1"),
+            ["-NoProfile", "-NonInteractive", "-Command", "Write-Output 1"]
+        );
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn powershell_creation_flags_hide_console_window() {
+        assert_eq!(CREATE_NO_WINDOW, 0x0800_0000);
     }
 }
