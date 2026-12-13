@@ -94,18 +94,7 @@ pub fn save_settings_to_path(path: &Path, settings: &AppSettings) -> Result<(), 
     let normalized = normalize_settings(settings.clone());
     let json = serde_json::to_string_pretty(&normalized)
         .map_err(|err| format!("Could not serialize settings: {err}"))?;
-    let file_name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("settings.json");
-    let dir = path.parent().unwrap_or_else(|| Path::new("."));
-    let temp_path = dir.join(format!(".{file_name}.rmd-tmp"));
-    fs::write(&temp_path, &json)
-        .map_err(|err| format!("Could not write settings temp file: {err}"))?;
-    fs::rename(&temp_path, path).map_err(|err| {
-        let _ = fs::remove_file(&temp_path);
-        format!("Could not finalize settings write: {err}")
-    })?;
+    crate::atomic_write::write(path, json.as_bytes())?;
     Ok(())
 }
 
