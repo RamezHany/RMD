@@ -19,7 +19,7 @@ RMD is a fast, lightweight Markdown editor and viewer for people who just want t
 
 ## Download
 
-- **Windows:** download `RMD_0.2.5_x64-setup.exe` from the [v0.2.5 beta release](https://github.com/RamezHany/RMD/releases/tag/v0.2.5) (or grab the newest from [Releases](https://github.com/RamezHany/RMD/releases)). The installer registers RMD as a `.md` / `.markdown` handler and lists it in Open With and Default apps; double-clicking a Markdown file opens RMD only when it is the current default. Windows Settings controls the final default, and the in-app **Set RMD as default for .md** switch decides whether setup claims it. SmartScreen may still show Unknown publisher until code signing is purchased (#75).
+- **Windows:** download `RMD_0.2.5_x64-setup.exe` from the [v0.2.5 beta release](https://github.com/RamezHany/RMD/releases/tag/v0.2.5) (or grab the newest from [Releases](https://github.com/RamezHany/RMD/releases)). The installer registers RMD as a `.md` / `.markdown` handler and lists it in Default apps and Open With, so double-clicking a Markdown file opens it in RMD. Setup is offline too: the WebView2 runtime is embedded in the installer, so nothing is downloaded during installation — it works on a clean Windows machine with no internet. SmartScreen may still show Unknown publisher until code signing is purchased (#75).
 - **Linux:** download `RMD_0.2.5_amd64.deb` or `RMD_0.2.5_amd64.AppImage` from the same [v0.2.5 beta release](https://github.com/RamezHany/RMD/releases/tag/v0.2.5). Install the `.deb` with `sudo dpkg -i …`, or `chmod +x` the AppImage and run it. See [docs/linux-packaging.md](docs/linux-packaging.md).
 - **macOS:** build from source for now (see [Build](#build)).
 
