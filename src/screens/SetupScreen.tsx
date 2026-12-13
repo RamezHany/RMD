@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import rmdMarkUrl from "../assets/rmd-mark.svg";
 import { EditorMode, useAppState } from "../state/appStore";
 import { formatShortcutEvent } from "../lib/shortcuts";
+import { detectDesktopPlatform } from "../lib/bridge";
+import { quickLookEntryHint } from "../lib/quicklook";
 
 const VIEW_MODES: { id: EditorMode; label: string }[] = [
   { id: "read", label: "Read" },
@@ -121,7 +123,7 @@ export function SetupScreen() {
                   {capturingShortcut ? "Press key…" : settings.quickLookShortcut}
                 </span>
                 <span className="setup-helper-text">
-                  Select any .md file in Explorer and press it.
+                  {quickLookEntryHint(detectDesktopPlatform()).replace(/`/g, "")}
                 </span>
               </div>
               <button

@@ -15,6 +15,8 @@ export interface QuickLookDocument {
   path: string;
   name: string;
   content: string;
+  /** True when Rust sent only a bounded prefix of the file. */
+  truncated: boolean;
 }
 
 export async function showQuickLookWindow(

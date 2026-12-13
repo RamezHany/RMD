@@ -17,6 +17,7 @@ import {
   loadAppSettings,
   openFileDialog,
   openFolderDialog,
+  PREVIEW_CHUNK_LINES,
   readMarkdownFile,
   registerAssetRoots,
   registerRecentDocument,
@@ -135,6 +136,7 @@ interface AppStateContextValue {
   previewLoading: boolean;
   showMorePreview: () => void;
   quickLookFile: OpenDocumentTab | null;
+  quickLookError: string | null;
   openQuickLook: (file?: WorkspaceFileNode) => void;
   closeQuickLook: () => void;
   openSettingsAt: (section: SettingsSection) => void;
@@ -216,8 +218,6 @@ function urlForcesScreen(): boolean {
 }
 
 const AppStateContext = createContext<AppStateContextValue | null>(null);
-
-const PREVIEW_CHUNK_LINES = 2000;
 
 type RustWorkspaceEntry = {
   name: string;
@@ -308,6 +308,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [previewTotalLines, setPreviewTotalLines] = useState(0);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [quickLookFile, setQuickLookFile] = useState<OpenDocumentTab | null>(null);
+  const [quickLookError, setQuickLookError] = useState<string | null>(null);
 
   const activeTab = useMemo(
     () => tabs.find((t) => t.id === activeTabId) ?? null,
@@ -1144,8 +1145,27 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const openQuickLook = useCallback(
     (file?: WorkspaceFileNode) => {
-      const openInApp = (tab: OpenDocumentTab) => {
-        setQuickLookFile(tab);
+      const openInApp = (tab: OpenDocumentTab) => setQuickLookFile(tab);
+
+      // A failed native window handoff must not leave an empty preview. Read
+      // the file from disk instead, or surface the failure in the modal.
+      const openFromDisk = (tab: OpenDocumentTab) => {
+        void readMarkdownFile(tab.path)
+          .then((opened) => {
+            setQuickLookError(null);
+            openInApp({
+              ...tab,
+              name: opened.name || tab.name,
+              content: opened.content,
+              savedContent: opened.content,
+              readOnly: opened.readOnly,
+            });
+          })
+          .catch((error: unknown) => {
+            const detail = error instanceof Error ? error.message : String(error);
+            setQuickLookError(`Could not read ${tab.path}: ${detail}`);
+            openInApp(tab);
+          });
       };
 
       if (file && !file.isDir) {
@@ -1160,9 +1180,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           readOnly: false,
         };
         if (!file.path.startsWith("sample://") && !file.path.startsWith("untitled://")) {
-          void showQuickLookWindow(file.path, file.content).catch(() => openInApp(tab));
+          void showQuickLookWindow(file.path, file.content).catch(() => openFromDisk(tab));
           return;
         }
+        setQuickLookError(null);
         openInApp(tab);
         return;
       }
@@ -1172,10 +1193,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           !activeTab.path.startsWith("untitled://")
         ) {
           void showQuickLookWindow(activeTab.path, activeTab.content).catch(() =>
-            openInApp(activeTab)
+            openFromDisk(activeTab)
           );
           return;
         }
+        setQuickLookError(null);
         openInApp(activeTab);
       }
     },
@@ -1184,6 +1206,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const closeQuickLook = useCallback(() => {
     setQuickLookFile(null);
+    setQuickLookError(null);
   }, []);
 
   const openSettingsAt = useCallback((section: SettingsSection) => {
@@ -1246,6 +1269,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     previewLoading,
     showMorePreview,
     quickLookFile,
+    quickLookError,
     openQuickLook,
     closeQuickLook,
     openSettingsAt,

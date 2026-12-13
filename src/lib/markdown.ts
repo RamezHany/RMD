@@ -2,6 +2,9 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { withAutoDirection } from "./bidi";
 import { isTauriRuntime } from "./runtime";
 
+/** Shared preview/Quick Look chunk size; keep in sync with the renderer limits. */
+export const PREVIEW_CHUNK_LINES = 2000;
+
 export interface HeadingItem {
   level: number;
   text: string;

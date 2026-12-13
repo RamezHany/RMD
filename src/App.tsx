@@ -23,6 +23,7 @@ import {
 import { ErrorScreen } from "./screens/ErrorScreen";
 import { LoadingIndicator } from "./components/LoadingIndicator";
 import { ShortcutAction, eventMatchesShortcut } from "./lib/shortcuts";
+import { isInteractiveControl } from "./lib/quicklook";
 
 class RmdErrorBoundary extends Component<
   { children: ReactNode },
@@ -190,7 +191,7 @@ function RmdShell() {
     const onKeyDown = (e: KeyboardEvent) => {
       // Editors and the webview may mark chords as handled in the bubble phase;
       // capture them first so app shortcuts such as Ctrl+S still run.
-      if (e.key === "Escape" && quickLookFile) {
+      if (e.key === "Escape" && quickLookFile && !isInteractiveControl(e.target)) {
         e.preventDefault();
         closeQuickLook();
         return;
