@@ -6,7 +6,7 @@ import { FileConflictBanner } from "../components/FileConflictBanner";
 import { MarkdownPreview, MarkdownPreviewHandle } from "../components/MarkdownPreview";
 import { Sidebar } from "../components/Sidebar";
 import { SidebarOpenTab } from "../components/SidebarOpenTab";
-import { WriteModeEditor } from "../components/WriteModeEditor";
+import { WriteModeEditor, type WriteModeEditorHandle } from "../components/WriteModeEditor";
 
 export function EditorWorkspace() {
   const {
@@ -27,6 +27,7 @@ export function EditorWorkspace() {
 
   const codeEditorRef = useRef<CodeEditorHandle>(null);
   const previewRef = useRef<MarkdownPreviewHandle>(null);
+  const writeEditorRef = useRef<WriteModeEditorHandle>(null);
   const splitContainerRef = useRef<HTMLDivElement>(null);
 
   const [splitRatio, setSplitRatio] = useState(0.56);
@@ -35,6 +36,7 @@ export function EditorWorkspace() {
   const handleSelectHeading = (heading: HeadingItem) => {
     codeEditorRef.current?.jumpToLine(heading.line);
     previewRef.current?.scrollToHeading(heading.id);
+    writeEditorRef.current?.scrollToHeading(heading);
   };
 
   const sidebar = settings.sidebarOpen ? (
@@ -65,7 +67,7 @@ export function EditorWorkspace() {
     return (
       <div className="editor-workspace">
         <FileConflictBanner />
-        <WriteModeEditor onSelectHeading={handleSelectHeading} />
+        <WriteModeEditor ref={writeEditorRef} onSelectHeading={handleSelectHeading} />
       </div>
     );
   }
