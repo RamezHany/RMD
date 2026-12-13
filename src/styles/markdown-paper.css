@@ -66,7 +66,7 @@
 
 .markdown-paper-meta {
   font-size: 11.5px;
-  color: var(--text-muted);
+  color: var(--paper-muted);
   margin: -6px 0 14px;
 }
 
@@ -236,11 +236,6 @@
   text-align: right;
 }
 
-.markdown-paper td:last-child {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-}
-
 .markdown-paper blockquote {
   margin: 14px 0;
   padding: 4px 14px;
@@ -368,42 +363,75 @@
   margin: 0;
 }
 
-/* highlight.js tokens in Write mode use the same palette as Read/Split code. */
+/* #193: Write-mode tokens must meet WCAG AA on the light paper (#ffffff). */
 .write-tiptap-surface .hljs-comment {
-  color: #8b9bb4;
+  color: #57606a;
   font-style: italic;
 }
 
 .write-tiptap-surface .hljs-string,
 .write-tiptap-surface .hljs-number,
 .write-tiptap-surface .hljs-regexp {
-  color: #7ee787;
+  color: #0a3069;
 }
 
 .write-tiptap-surface .hljs-keyword,
 .write-tiptap-surface .hljs-literal,
 .write-tiptap-surface .hljs-selector-tag {
-  color: #ff7b72;
+  color: #a40e26;
 }
 
 .write-tiptap-surface .hljs-title,
 .write-tiptap-surface .hljs-title\.function_,
 .write-tiptap-surface .hljs-function .hljs-title {
-  color: #d2a8ff;
+  color: #6f42c1;
 }
 
 .write-tiptap-surface .hljs-type,
 .write-tiptap-surface .hljs-built_in,
 .write-tiptap-surface .hljs-class .hljs-title {
-  color: #79c0ff;
+  color: #0550ae;
 }
 
 .write-tiptap-surface .hljs-variable,
 .write-tiptap-surface .hljs-attr,
 .write-tiptap-surface .hljs-attribute {
-  color: #ffa657;
+  color: #953800;
 }
 
 .write-tiptap-surface .hljs-meta {
+  color: #57606a;
+}
+
+/* Dark paper uses the brighter code palette (all >= 4.5:1 on #03245c). */
+[data-preview-theme="dark"] .write-tiptap-surface .hljs-comment {
+  color: #8b9bb4;
+}
+[data-preview-theme="dark"] .write-tiptap-surface .hljs-string,
+[data-preview-theme="dark"] .write-tiptap-surface .hljs-number,
+[data-preview-theme="dark"] .write-tiptap-surface .hljs-regexp {
+  color: #7ee787;
+}
+[data-preview-theme="dark"] .write-tiptap-surface .hljs-keyword,
+[data-preview-theme="dark"] .write-tiptap-surface .hljs-literal,
+[data-preview-theme="dark"] .write-tiptap-surface .hljs-selector-tag {
+  color: #ff7b72;
+}
+[data-preview-theme="dark"] .write-tiptap-surface .hljs-title,
+[data-preview-theme="dark"] .write-tiptap-surface .hljs-title\.function_,
+[data-preview-theme="dark"] .write-tiptap-surface .hljs-function .hljs-title {
+  color: #d2a8ff;
+}
+[data-preview-theme="dark"] .write-tiptap-surface .hljs-type,
+[data-preview-theme="dark"] .write-tiptap-surface .hljs-built_in,
+[data-preview-theme="dark"] .write-tiptap-surface .hljs-class .hljs-title {
+  color: #79c0ff;
+}
+[data-preview-theme="dark"] .write-tiptap-surface .hljs-variable,
+[data-preview-theme="dark"] .write-tiptap-surface .hljs-attr,
+[data-preview-theme="dark"] .write-tiptap-surface .hljs-attribute {
+  color: #ffa657;
+}
+[data-preview-theme="dark"] .write-tiptap-surface .hljs-meta {
   color: #c9d1d9;
 }
