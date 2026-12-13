@@ -1,8 +1,9 @@
 use crate::asset_scope::AssetRootState;
 use crate::launch::{LaunchKind, LaunchTarget};
+use crate::path_policy::{resolve_existing, resolve_opened_file, PathPolicyState};
 use serde::Serialize;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::{
     AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
@@ -62,10 +63,32 @@ fn document_from_content(path: &str, content: String) -> QuickLookDocument {
     }
 }
 
+#[cfg(test)]
 fn document_from_disk(path: &str) -> Result<QuickLookDocument, String> {
     let content = fs::read_to_string(path)
         .map_err(|err| format!("Could not read {path}: {err}"))?;
     Ok(document_from_content(path, content))
+}
+
+/// Read an already scoped path while keeping the document identity supplied by
+/// the frontend (tabs are keyed by the original path string).
+fn document_from_scoped_disk(path: &str, scoped: &Path) -> Result<QuickLookDocument, String> {
+    let content = fs::read_to_string(scoped)
+        .map_err(|err| format!("Could not read {path}: {err}"))?;
+    Ok(document_from_content(path, content))
+}
+
+fn is_virtual_path(path: &str) -> bool {
+    path.starts_with("sample://") || path.starts_with("untitled://")
+}
+
+/// Quick Look is a command entry point too: canonicalize through the shared
+/// policy before reading a disk path supplied over IPC.
+fn scoped_quick_look_path(app: &AppHandle, path: &str) -> Result<PathBuf, String> {
+    let policy = app
+        .try_state::<PathPolicyState>()
+        .ok_or_else(|| "Path policy state unavailable".to_string())?;
+    resolve_opened_file(path, &policy)
 }
 
 fn restore_main_window(app: &AppHandle) {
@@ -93,8 +116,21 @@ pub fn open_quick_look_window(
     content: Option<String>,
 ) -> Result<(), String> {
     let document = match content {
-        Some(content) => document_from_content(path, content),
-        None => document_from_disk(path)?,
+        Some(content) => {
+            if !is_virtual_path(path) {
+                // Keep the handoff content, but never advertise an unscoped
+                // disk path that was not resolved through the policy.
+                scoped_quick_look_path(app, path)?;
+            }
+            document_from_content(path, content)
+        }
+        None => {
+            if is_virtual_path(path) {
+                return Err(format!("No disk content for virtual path: {path}"));
+            }
+            let scoped = scoped_quick_look_path(app, path)?;
+            document_from_scoped_disk(path, &scoped)?
+        }
     };
 
     if let Some(state) = app.try_state::<QuickLookState>() {
@@ -170,6 +206,12 @@ pub fn close_quick_look(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub fn promote_quick_look_to_editor(app: AppHandle, path: String) -> Result<(), String> {
+    if !is_virtual_path(&path) {
+        let policy = app
+            .try_state::<PathPolicyState>()
+            .ok_or_else(|| "Path policy state unavailable".to_string())?;
+        resolve_existing(&path, &policy)?;
+    }
     restore_main_window(&app);
     app.emit(
         "rmd://open-launch-target",
@@ -296,6 +338,13 @@ pub fn maybe_open_from_launch(app: &AppHandle, target: &LaunchTarget) -> Result<
     }
     // Checked above: a Quick Look launch always has a path here.
     let path = target.path.as_deref().unwrap_or_default();
+    // CLI targets seed the policy in lib::run before this runs. Validate here
+    // too so a forwarded target cannot bypass the shared scope check.
+    if !is_virtual_path(path) {
+        if let Err(err) = scoped_quick_look_path(app, path) {
+            return Err(fail_quick_look(app, err));
+        }
+    }
     match open_quick_look_window(app, path, None) {
         Ok(()) => {
             if let Some(main) = app.get_webview_window("main") {

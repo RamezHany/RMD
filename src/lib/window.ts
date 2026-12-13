@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, message } from "@tauri-apps/plugin-dialog";
+import { registerOpenedFile } from "./files";
 import { isTauriRuntime } from "./runtime";
 import { logWebviewError } from "./shell";
 
@@ -21,6 +22,7 @@ export async function showQuickLookWindow(
   content?: string
 ): Promise<void> {
   if (!isTauriRuntime()) return;
+  await registerOpenedFile(path);
   await invoke("show_quick_look", { path, content: content ?? null });
 }
 
@@ -36,6 +38,7 @@ export async function closeQuickLookWindow(): Promise<void> {
 
 export async function promoteQuickLookToEditor(path: string): Promise<void> {
   if (!isTauriRuntime()) return;
+  await registerOpenedFile(path);
   await invoke("promote_quick_look_to_editor", { path });
 }
 
