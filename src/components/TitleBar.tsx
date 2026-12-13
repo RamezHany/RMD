@@ -195,7 +195,7 @@ export function TitleBar() {
               }}
             >
               <span>Open File…</span>
-              <span className="app-menu-shortcut">Ctrl+O</span>
+              <span className="app-menu-shortcut">{settings.shortcuts.openFile}</span>
             </button>
             <button
               type="button"
@@ -206,7 +206,7 @@ export function TitleBar() {
               }}
             >
               <span>Open Folder…</span>
-              <span className="app-menu-shortcut">Ctrl+Shift+O</span>
+              <span className="app-menu-shortcut">{settings.shortcuts.openFolder}</span>
             </button>
             <button
               type="button"
@@ -217,7 +217,7 @@ export function TitleBar() {
               }}
             >
               <span>New Markdown File</span>
-              <span className="app-menu-shortcut">Ctrl+N</span>
+              <span className="app-menu-shortcut">{settings.shortcuts.newFile}</span>
             </button>
             <button
               type="button"
@@ -228,7 +228,7 @@ export function TitleBar() {
               }}
             >
               <span>Save</span>
-              <span className="app-menu-shortcut">Ctrl+S</span>
+              <span className="app-menu-shortcut">{settings.shortcuts.save}</span>
             </button>
             <button
               type="button"
@@ -239,7 +239,7 @@ export function TitleBar() {
               }}
             >
               <span>Save As…</span>
-              <span className="app-menu-shortcut">Ctrl+Shift+S</span>
+              <span className="app-menu-shortcut">{settings.shortcuts.saveAs}</span>
             </button>
             <button
               type="button"
@@ -334,7 +334,7 @@ export function TitleBar() {
               }}
             >
               <span>Settings</span>
-              <span className="app-menu-shortcut">Ctrl+,</span>
+              <span className="app-menu-shortcut">{settings.shortcuts.settings}</span>
             </button>
             <button
               type="button"

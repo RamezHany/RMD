@@ -46,7 +46,9 @@ export function StatusBar() {
         <span>
           Ln {cursor.line}, Col {cursor.col} · UTF-8 · Markdown · {cursor.lineCount} lines
         </span>
-        <span>{readOnlyTag}Code mode — Ctrl+Shift+V switches to Split (live preview)</span>
+        <span>
+          {readOnlyTag}Code mode — {settings.shortcuts.modeSplit} switches to Split (live preview)
+        </span>
       </footer>
     );
   }

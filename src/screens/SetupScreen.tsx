@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import rmdMarkUrl from "../assets/rmd-mark.svg";
 import { EditorMode, useAppState } from "../state/appStore";
-import { formatShortcutEvent } from "../lib/shortcuts";
+import { formatShortcutEvent, startShortcutRecording } from "../lib/shortcuts";
 import { detectDesktopPlatform } from "../lib/bridge";
 import { quickLookEntryHint } from "../lib/quicklook";
 
@@ -19,15 +19,21 @@ export function SetupScreen() {
 
   useEffect(() => {
     if (!capturingShortcut) return;
+    // #187: match the settings recorder — capture first and let no app action run.
+    const stopRecording = startShortcutRecording();
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
+      e.stopImmediatePropagation();
       if (["Control", "Meta", "Alt", "Shift"].includes(e.key)) return;
       const label = formatShortcutEvent(e);
       updateSettings({ quickLookShortcut: label });
       setCapturingShortcut(false);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      stopRecording();
+    };
   }, [capturingShortcut, updateSettings]);
 
   const finishSetup = () => {

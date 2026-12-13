@@ -13,6 +13,7 @@ import {
   ShortcutAction,
   findShortcutConflicts,
   formatShortcutEvent,
+  startShortcutRecording,
 } from "../lib/shortcuts";
 import { useEffect, useState } from "react";
 
@@ -66,9 +67,11 @@ export function SettingsScreen() {
 
   useEffect(() => {
     if (!capturingAction) return;
+    // #187: block the global capture-phase handler and other window listeners.
+    const stopRecording = startShortcutRecording();
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
-      e.stopPropagation();
+      e.stopImmediatePropagation();
       if (["Control", "Meta", "Alt", "Shift"].includes(e.key)) return;
       const chord = formatShortcutEvent(e);
       const conflicts = findShortcutConflicts(settings.shortcuts, capturingAction, chord);
@@ -88,7 +91,10 @@ export function SettingsScreen() {
       setCapturingAction(null);
     };
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      stopRecording();
+    };
   }, [capturingAction, settings.shortcuts, updateSettings]);
 
   return (
