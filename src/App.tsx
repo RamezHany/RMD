@@ -1,5 +1,5 @@
 import { message } from "@tauri-apps/plugin-dialog";
-import { Component, useEffect, useRef, type ErrorInfo, type ReactNode } from "react";
+import { Component, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from "react";
 import { AppStateProvider, useAppState } from "./state/appStore";
 import { UpdateCheckProvider } from "./state/updateCheck";
 import { TitleBar } from "./components/TitleBar";
@@ -28,6 +28,7 @@ import {
   isRecordingShortcut,
 } from "./lib/shortcuts";
 import { isInteractiveControl } from "./lib/quicklook";
+import { NON_MARKDOWN_DROP_MESSAGE, isMarkdownFileName } from "./lib/files";
 
 class RmdErrorBoundary extends Component<
   { children: ReactNode },
@@ -52,6 +53,7 @@ class RmdErrorBoundary extends Component<
 function RmdShell() {
   const quickLookWindow = useQuickLookWindowMode();
   const closingRef = useRef(false);
+  const [dropError, setDropError] = useState<string | null>(null);
 
   useEffect(() => {
     const onError = (event: ErrorEvent) => {
@@ -337,6 +339,13 @@ function RmdShell() {
     const file = e.dataTransfer.files?.[0];
     if (!file) return;
     e.preventDefault();
+    // #244: match the native drop filter in every runtime.
+    if (!isMarkdownFileName(file.name)) {
+      setDropError(NON_MARKDOWN_DROP_MESSAGE);
+      window.setTimeout(() => setDropError(null), 4000);
+      return;
+    }
+    setDropError(null);
     const content = await file.text();
     openDroppedFile(file.name, content);
   };
@@ -362,6 +371,19 @@ function RmdShell() {
       onDrop={handleWindowDrop}
     >
       <TitleBar />
+      {dropError && (
+        <div className="file-conflict-banner" role="alert">
+          <div className="file-conflict-banner__copy">
+            <strong>File not opened</strong>
+            <span>{dropError}</span>
+          </div>
+          <div className="file-conflict-banner__actions">
+            <button type="button" className="rh-btn rh-btn--ghost" onClick={() => setDropError(null)}>
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
       {saveError && (
         <div className="file-conflict-banner" role="alert">
           <div className="file-conflict-banner__copy">
