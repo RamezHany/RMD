@@ -150,11 +150,47 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: dist
 
+      # Manual dispatch has no triggering Windows run, so fetch the installer
+      # from the existing release instead.
+      - name: Download Windows installer from the existing release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release download '${{ inputs.tag }}' --repo "$GITHUB_REPOSITORY" \
+            --pattern '*_x64-setup.exe' --dir dist --clobber
+
       - name: Download Linux packages artifact
         uses: actions/download-artifact@v4
         with:
           name: linux-packages
           path: dist
+
+      # upload-artifact keeps the deb/ and appimage/ subfolders, so flatten the
+      # downloaded files before generating checksums or collecting assets.
+      - name: Flatten release assets into dist/
+        run: |
+          set -euo pipefail
+          find dist -mindepth 2 -type f -exec mv -t dist {} +
+          find dist -mindepth 1 -type d -empty -delete
+          find dist -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort
+
+      - name: Verify expected release assets exist
+        run: |
+          set -euo pipefail
+          missing=0
+          for pattern in '*_x64-setup.exe' '*_amd64.deb' '*_amd64.AppImage'; do
+            matches=$(find dist -maxdepth 1 -type f -name "$pattern" | wc -l)
+            if [ "$matches" -ne 1 ]; then
+              echo "Expected exactly one $pattern in dist, found $matches" >&2
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Release is missing one or more expected assets" >&2
+            exit 1
+          fi
 
       - name: Generate SHA256SUMS
         run: |
