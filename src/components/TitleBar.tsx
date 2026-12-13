@@ -362,7 +362,7 @@ export function TitleBar() {
               </button>
             )}
             <div className="titlebar-tabs" role="tablist" ref={tabsRef}>
-              {(screen === "settings" ? tabs.slice(0, 1) : tabs).map((tab) => {
+              {(screen === "settings" ? tabs.slice(0, 1) : tabs).map((tab, index, visibleTabs) => {
                 const isActive = tab.id === activeTabId;
                 const isDirty = tab.content !== tab.savedContent;
                 return (
@@ -370,8 +370,26 @@ export function TitleBar() {
                     key={tab.id}
                     role="tab"
                     aria-selected={isActive}
+                    aria-controls="editor-workspace-panel"
+                    tabIndex={isActive ? 0 : -1}
                     className={`tab-item ${isActive ? "tab-item--active" : ""}`}
                     onClick={() => selectTab(tab.id)}
+                    onKeyDown={(e) => {
+                      // #191: standard tablist arrow/Home/End navigation.
+                      let target: number;
+                      if (e.key === "ArrowRight") target = (index + 1) % visibleTabs.length;
+                      else if (e.key === "ArrowLeft")
+                        target = (index - 1 + visibleTabs.length) % visibleTabs.length;
+                      else if (e.key === "Home") target = 0;
+                      else if (e.key === "End") target = visibleTabs.length - 1;
+                      else return;
+                      e.preventDefault();
+                      selectTab(visibleTabs[target].id);
+                      const tabElements = tabsRef.current?.querySelectorAll<HTMLElement>(
+                        '[role="tab"]'
+                      );
+                      tabElements?.[target]?.focus();
+                    }}
                   >
                     {isDirty && <span className="tab-dirty-dot" title="Unsaved changes" />}
                     <span dir="auto" className="bidi-isolate" title={tab.name}>

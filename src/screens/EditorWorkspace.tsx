@@ -63,7 +63,7 @@ export function EditorWorkspace() {
 
   if (editorMode === "write") {
     return (
-      <div className="editor-workspace">
+      <div className="editor-workspace" id="editor-workspace-panel">
         <FileConflictBanner />
         <WriteModeEditor onSelectHeading={handleSelectHeading} />
       </div>
@@ -78,7 +78,7 @@ export function EditorWorkspace() {
   const isSplit = editorMode === "split";
 
   return (
-    <div className="editor-workspace">
+    <div className="editor-workspace" id="editor-workspace-panel">
       <FileConflictBanner />
       <div className="editor-main">
         {sidebar}
@@ -118,6 +118,18 @@ export function EditorWorkspace() {
               onMouseDown={startResize}
               role="separator"
               aria-orientation="vertical"
+              aria-label="Resize editor and preview panes"
+              aria-valuemin={28}
+              aria-valuemax={75}
+              aria-valuenow={Math.round(splitRatio * 100)}
+              tabIndex={0}
+              onKeyDown={(e) => {
+                // #191: 2% per arrow key, clamped to the drag limits.
+                if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+                e.preventDefault();
+                const delta = e.key === "ArrowRight" ? 0.02 : -0.02;
+                setSplitRatio((prev) => Math.max(0.28, Math.min(0.75, prev + delta)));
+              }}
             />
           )}
 

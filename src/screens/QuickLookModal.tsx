@@ -335,7 +335,11 @@ export function QuickLookModal({ standalone = false, initialPath = null }: Quick
         <div className="quicklook-title-group">
           <img src={rmdMarkUrl} alt="RMD" className="quicklook-mark" />
           <div>
-            <div className="quicklook-filename">{activeFile.name}</div>
+            <div className="quicklook-filename">
+              <span dir="auto" className="bidi-isolate">
+                {activeFile.name}
+              </span>
+            </div>
             <div className="quicklook-filepath">{displayFullPath}</div>
           </div>
         </div>

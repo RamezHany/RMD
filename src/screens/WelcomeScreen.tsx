@@ -100,7 +100,9 @@ export function WelcomeScreen() {
             onClick={file.onClick}
           >
             <span className="welcome-recent-dot" />
-            <span className="welcome-recent-name">{file.name}</span>
+            <span className="welcome-recent-name">
+              <span dir="auto" className="bidi-isolate">{file.name}</span>
+            </span>
             <span className="welcome-recent-path">{file.displayPath}</span>
             <span className="welcome-recent-age">{file.age}</span>
           </button>

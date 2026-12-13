@@ -1074,6 +1074,12 @@ a:hover {
   background: rgba(46, 124, 255, 0.35);
 }
 
+.split-resizer:focus-visible,
+.tab-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .split-preview-pane {
   flex: 1;
   min-width: 280px;

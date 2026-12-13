@@ -41,7 +41,12 @@ export function Sidebar({ onSelectHeading }: SidebarProps) {
               className={`file-row ${nested ? "file-row--nested" : ""}`}
               onClick={() => toggleDir(node.id)}
             >
-              <span>{expanded ? "▾" : "▸"} {node.name}</span>
+              <span>
+                {expanded ? "▾" : "▸"}{" "}
+                <span dir="auto" className="bidi-isolate">
+                  {node.name}
+                </span>
+              </span>
             </button>
             {expanded && node.children && renderTreeNodes(node.children, true)}
           </div>
@@ -70,7 +75,9 @@ export function Sidebar({ onSelectHeading }: SidebarProps) {
           }}
           title={`Click or Enter to open · ${quickLookChord} for Quick Look`}
         >
-          <span>{node.name}</span>
+          <span dir="auto" className="bidi-isolate">
+            {node.name}
+          </span>
         </button>
       );
     });
@@ -126,7 +133,9 @@ export function Sidebar({ onSelectHeading }: SidebarProps) {
                   onSelectHeading(h);
                 }}
               >
-                {h.text}
+                <span dir="auto" className="bidi-isolate">
+                  {h.text}
+                </span>
               </button>
             );
           })
