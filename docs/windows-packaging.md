@@ -11,21 +11,20 @@
   associations from `tauri.conf.json`
 - Release profile: LTO + strip + size optimization (`src-tauri/Cargo.toml`)
 
-## WebView2 runtime and offline setup (#178)
-- `bundle.windows.webviewInstallMode` is `{ "type": "offlineInstaller", "silent": true }` in
-  `src-tauri/tauri.conf.json`. Tauri embeds the WebView2 **offline installer** in the setup
-  executable, so setup installs the runtime on a clean Windows machine with **no internet
-  connection**. Nothing is downloaded at install time — the runtime ships inside the `.exe`.
-- Trade-off: the installer grows by roughly **130 MB** (Tauri's schema estimates ~127 MB for
-  `offlineInstaller`; the app itself is small). CI enforces a minimum installer size of 120 MB so
-  a regression to the default online `downloadBootstrapper` mode cannot slip through.
-- Build-time cost: the **build agent** (CI or a release machine) needs internet access once to
-  download the WebView2 offline installer, which Tauri then caches and embeds. This cost is paid
-  only when building — never by end users installing RMD.
-- `bundle.windows.minimumWebview2Version` is **intentionally left unset**. Setting it makes the
-  installer check the installed runtime version and, if it is older, trigger Microsoft's **online**
-  Edge updater — which would defeat offline installs. Leaving it unset keeps setup fully offline.
-- The deprecated `nsis.minimumWebview2Version` is **not used** either. It has been superseded by
+## WebView2 runtime and installer size (#178)
+- `bundle.windows.webviewInstallMode` is `{ "type": "embedBootstrapper", "silent": true }` in
+  `src-tauri/tauri.conf.json`. Tauri embeds the small WebView2 **bootstrapper** in the setup
+  executable, rather than the full offline runtime. Windows 10/11 already ship WebView2, so on
+  those machines setup is normally offline: nothing is downloaded.
+- On a machine without WebView2, the bootstrapper downloads and installs the runtime during
+  setup — **internet access is needed once**. After that first install the app runs fully
+  offline, like any other release.
+- The installer is only a few MB. CI enforces a **maximum** installer size of 30 MB so the large
+  offline runtime cannot be embedded again by accident.
+- `bundle.windows.minimumWebview2Version` is intentionally left unset. Setting it would make the
+  installer check the runtime version and, if older, invoke Microsoft's online Edge updater; the
+  bootstrapper already handles installation when WebView2 is missing.
+- The deprecated `nsis.minimumWebview2Version` is not used either; it has been superseded by
   `bundle.windows.minimumWebview2Version` (also unset) and would reintroduce the same online-update
   path.
 
