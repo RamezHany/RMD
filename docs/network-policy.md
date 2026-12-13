@@ -94,3 +94,4 @@ never needs network access to open, edit, render, or save local Markdown files.
 4. Turn the toggle **off** again while a check might be in flight: no update result
    is shown afterwards and no further requests are made.
 5. Restart RMD and confirm the toggle kept its state.
+
