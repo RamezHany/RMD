@@ -126,6 +126,7 @@
         Star on GitHub
       </a>
       <a class="btn btn-primary btn-sm" href="https://github.com/RamezHany/RMD/releases/latest">Download for Windows</a>
+      <a class="btn btn-secondary btn-sm" href="https://github.com/RamezHany/RMD/releases/latest">Download for Linux</a>
       <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>
     </div>
   </header>
@@ -148,9 +149,9 @@
     <main class="docs-content">
       <section id="intro">
         <h1>RMD documentation</h1>
-        <p>These pages describe RMD as it behaves at version 0.2.2.</p>
+        <p>These pages describe RMD v0.2.5 (last updated 2026-12-13). Current releases ship without AI features.</p>
         <h2>Introduction</h2>
-        <p>RMD is a fast Markdown editor and viewer built for README files, notes and documentation. It runs as a desktop app on Windows with a Tauri 2 shell and a React interface. RMD makes no runtime network calls by default: the webview policy always sets <code>connect-src 'none'</code>. You can optionally enable automatic update checks in Settings → General; that is the only network request RMD can make.</p>
+        <p>RMD is a fast Markdown editor and viewer built for README files, notes and documentation. It runs as a desktop app on Windows and Linux with a Tauri 2 shell and a React interface. RMD makes no runtime network calls by default: the webview policy always sets <code>connect-src 'none'</code>. You can optionally enable automatic update checks in Settings → General; that is the only network request RMD can make.</p>
         <p>It is for people who write Markdown and want a clean preview without a browser, a cloud service or an AI assistant. There are no AI features in RMD.</p>
         <figure class="window-frame docs-figure">
           <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">Split mode</span></div>
@@ -160,11 +161,12 @@
 
       <section id="install">
         <h2>Installation</h2>
-        <p>RMD ships an NSIS installer for Windows. Download it from the <a href="https://github.com/RamezHany/RMD/releases/latest">latest release</a> and run <code>RMD_0.2.2_x64-setup.exe</code>. The installer uses per-user install mode, so it does not need administrator rights.</p>
+        <p><strong>Windows:</strong> download <code>RMD_0.2.5_x64-setup.exe</code> from the <a href="https://github.com/RamezHany/RMD/releases/latest">latest release</a> and run it. The installer uses per-user install mode, so it does not need administrator rights.</p>
+        <p><strong>Linux:</strong> download <code>RMD_0.2.5_amd64.deb</code> or <code>RMD_0.2.5_amd64.AppImage</code> from the same release. Install the <code>.deb</code> with <code>sudo dpkg -i RMD_0.2.5_amd64.deb</code>, or make the AppImage executable and run it. See the <a href="https://github.com/RamezHany/RMD/blob/main/docs/linux-packaging.md">Linux packaging guide</a> for details.</p>
         <h3>First run</h3>
         <p>On first launch, RMD opens a short setup screen. Choose your name, workspace folder, default view, Quick Look shortcut and whether RMD should be the default app for Markdown files. The choices are saved to disk, so the next launch opens the editor directly.</p>
         <h3>Default .md handler</h3>
-        <p>During installation, RMD registers itself for <code>.md</code> and <code>.markdown</code> files. You can also enable or change this later under Settings → General. With the association active, double-clicking a Markdown file in Explorer opens it in RMD.</p>
+        <p>RMD registers itself for <code>.md</code> and <code>.markdown</code> files during installation. You can also enable or change this later under Settings → General. With the association active, double-clicking a Markdown file in your file manager opens it in RMD. On Linux, one desktop entry handles both MIME types.</p>
         <div class="note">The installer and executable carry RMD product, publisher, version and copyright metadata, and use the RMD icon set. Windows SmartScreen can still show an "unknown publisher" warning for unsigned builds. Removing that warning requires a purchased code-signing certificate; RMD is currently unsigned.</div>
       </section>
 
@@ -205,7 +207,7 @@
 
       <section id="quicklook">
         <h2>Quick Look</h2>
-        <p>Quick Look shows a rendered preview of a Markdown file in its own frameless window. Click the eye icon in the title bar, or press <code>Space</code> while a file row in the tree has focus.</p>
+        <p>Quick Look shows a rendered preview of a Markdown file in its own frameless window. Press <code>Ctrl+Space</code> while a file row in the tree has focus, use the tray menu, or pass <code>--quick-look</code> on the command line.</p>
         <p>The preview uses the current document content, including unsaved edits. It can be dismissed with <code>Esc</code> or the close button. Press <code>Enter</code> to open the previewed file in the editor instead.</p>
         <p>Quick Look can also be started from the command line with <code>rmd --quick-look file.md</code>, or from the tray menu for the last file. It works in every editor mode and does not change the sidebar state.</p>
         <figure class="window-frame docs-figure">
@@ -224,10 +226,10 @@
             <tr><td>Name</td><td>Your name, shown in the app.</td></tr>
             <tr><td>Workspace folder</td><td>The folder RMD lists in the file tree.</td></tr>
             <tr><td>Default view</td><td>The mode used on startup: Code, Write, Split or Read.</td></tr>
-            <tr><td>Quick Look shortcut</td><td>The key used to preview a focused file in the tree; Space by default.</td></tr>
-            <tr><td>Default app for .md</td><td>Registers RMD as the Windows handler for Markdown files.</td></tr>
+            <tr><td>Quick Look shortcut</td><td>The chord used to preview a focused file in the tree; Ctrl+Space by default.</td></tr>
+            <tr><td>Default app for .md</td><td>Registers RMD as the handler for Markdown files on Windows and Linux.</td></tr>
             <tr><td>Run in the background</td><td>Keeps RMD available for instant Quick Look.</td></tr>
-            <tr><td>Launch at login</td><td>Starts RMD when Windows signs in.</td></tr>
+            <tr><td>Launch at login</td><td>Starts RMD when your operating system signs in.</td></tr>
             <tr><td>Sidebar</td><td>Visibility of the FILES + OUTLINE panel; toggled with Ctrl+B.</td></tr>
             <tr><td>Check for updates automatically</td><td><strong>Off by default.</strong> When on, checks GitHub for a newer release at launch and every 6 hours; the only network request RMD makes.</td></tr>
           </tbody>
@@ -246,14 +248,14 @@
           </tbody>
         </table>
         <h3>Quick Look &amp; appearance</h3>
-        <p>Quick Look settings show the preview shortcut and the keys for closing or opening the previewed file. Appearance controls the preview paper theme: light, dark or System (follows Windows live). Recent files are listed in the RMD menu under Open Recent and on the welcome screen.</p>
+        <p>Quick Look settings show the preview shortcut and the keys for closing or opening the previewed file. Appearance controls the preview paper theme: light, dark or System (follows your system theme). Recent files are listed in the RMD menu under Open Recent and on the welcome screen.</p>
         <h3>Shortcuts</h3>
         <p>Every shortcut can be reassigned. RMD warns when a new chord conflicts with an existing one.</p>
       </section>
 
       <section id="shortcuts">
         <h2>Keyboard shortcuts</h2>
-        <p>These are the defaults at v0.2.2. You can change them under Settings → Shortcuts.</p>
+        <p>These are the defaults at v0.2.5. You can change them under Settings → Shortcuts.</p>
         <table>
           <thead><tr><th>Action</th><th>Shortcut</th></tr></thead>
           <tbody>
@@ -270,7 +272,7 @@
             <tr><td>Write mode</td><td>Ctrl+2</td></tr>
             <tr><td>Split mode</td><td>Ctrl+3</td></tr>
             <tr><td>Read mode</td><td>Ctrl+4</td></tr>
-            <tr><td>Quick Look</td><td>Space (on a focused file row)</td></tr>
+            <tr><td>Quick Look</td><td>Ctrl+Space (on a focused file row)</td></tr>
             <tr><td>Toggle sidebar</td><td>Ctrl+B</td></tr>
             <tr><td>Settings</td><td>Ctrl+,</td></tr>
             <tr><td>Find in file</td><td>Ctrl+F</td></tr>

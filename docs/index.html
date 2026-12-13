@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>RMD — a fast Markdown editor &amp; viewer</title>
-  <meta name="description" content="RMD is a fast, private Markdown editor and viewer for Windows. Four modes, Quick Look, a file tree and outline, and no network calls by default." />
+  <meta name="description" content="RMD is a free, private Markdown editor and viewer for Windows and Linux. Four modes, Quick Look, a file tree and outline, and no network calls by default." />
   <link rel="canonical" href="https://ramezhany.github.io/RMD/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="RMD" />
@@ -76,6 +76,7 @@
         Star on GitHub
       </a>
       <a class="btn btn-primary btn-sm" href="https://github.com/RamezHany/RMD/releases/latest">Download for Windows</a>
+      <a class="btn btn-secondary btn-sm" href="https://github.com/RamezHany/RMD/releases/latest">Download for Linux</a>
       <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>
     </div>
   </header>
@@ -91,6 +92,7 @@
           <p class="lede">Write in four modes, preview as you type, and open any Markdown file instantly with Quick Look. Built for READMEs, notes and docs — offline by default.</p>
           <div class="cta-row">
             <a class="btn btn-primary" href="https://github.com/RamezHany/RMD/releases/latest">Download for Windows</a>
+            <a class="btn btn-secondary" href="https://github.com/RamezHany/RMD/releases/latest">Download for Linux</a>
             <a class="btn btn-secondary" href="docs/">Read the docs</a>
           <a class="btn btn-secondary hero-sponsor" href="https://github.com/sponsors/RamezHany">
             <svg class="sponsor-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 14s-5.5-3.4-5.5-7.1C2.5 4.7 4 3.2 5.9 3.2c1.1 0 2 .5 2.6 1.4.6-.9 1.5-1.4 2.6-1.4 1.9 0 3.4 1.5 3.4 3.7C14.5 10.6 8 14 8 14Z"/></svg>
@@ -101,13 +103,38 @@
             Star on GitHub
           </a>
           </div>
-          <div class="tags"><span class="tag">Windows installer</span><span class="tag">Offline by default</span><span class="tag">No AI features</span></div>
+          <div class="tags"><span class="tag">Windows &amp; Linux installers</span><span class="tag">Offline by default</span><span class="tag">No AI features</span></div>
         </div>
         <figure class="window-frame">
           <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">RMD — Split mode</span></div>
           <img src="assets/screenshots/split.png" alt="RMD Split mode: Markdown source on the left, rendered preview on the right" width="1440" height="900" />
           <figcaption>Split mode — source and rendered preview side by side.</figcaption>
         </figure>
+      </div>
+    </section>
+
+    <section class="block" id="about">
+      <div class="wrap docs-content">
+        <h2>What RMD is, and who it is for</h2>
+        <p>RMD is a free, open-source Markdown editor and viewer for Windows and Linux, built with Rust and Tauri 2. It is for people who want to read a <code>.md</code> file the way GitHub renders it — badges, tables, alerts and syntax highlighting included — and edit it when needed, without uploading it anywhere. Current releases ship without AI features; the offline assistant is roadmap-only.</p>
+        <h2>How do I…</h2>
+        <h3>How do I preview a README offline?</h3>
+        <p>Open the <code>.md</code> file in RMD and choose Split or Read mode. The preview uses the same GitHub-style renderer as the Rust core and makes no network calls.</p>
+        <h3>How do I open a file in Quick Look?</h3>
+        <p>Select a row in the file tree and press <code>Ctrl+Space</code>, use the tray menu, or run <code>rmd --quick-look file.md</code>. Press <code>Esc</code> to close the preview.</p>
+        <h3>How do I install RMD on Linux?</h3>
+        <p>Download the <code>.deb</code> or AppImage from the <a href="https://github.com/RamezHany/RMD/releases/latest">latest release</a> and follow the <a href="https://github.com/RamezHany/RMD/blob/main/docs/linux-packaging.md">Linux packaging guide</a>.</p>
+        <h3>How do I keep my files private?</h3>
+        <p>RMD is offline by default: automatic update checks start off, and the webview blocks outbound connections. Your files never leave your machine. More answers are in the <a href="docs/#faq">documentation FAQ</a>.</p>
+        <h2>How RMD compares</h2>
+        <table>
+          <thead><tr><th>Tool</th><th>Strength</th><th>Where RMD differs</th></tr></thead>
+          <tbody>
+            <tr><td>Obsidian</td><td>Linked notes and a plugin ecosystem.</td><td>RMD opens a single Markdown file quickly with a GitHub-faithful preview — no vault required. It does not try to replace a knowledge base.</td></tr>
+            <tr><td>Typora</td><td>Distraction-free WYSIWYG writing.</td><td>RMD keeps source Markdown visible in Code mode and adds Quick Look, a file tree and an outline in one small app.</td></tr>
+            <tr><td>VS Code Markdown preview</td><td>A familiar editor with extensions.</td><td>RMD is a standalone app with no account or extension setup, offline by default.</td></tr>
+          </tbody>
+        </table>
       </div>
     </section>
 
@@ -150,7 +177,7 @@
         </div>
         <div class="feature-grid">
           <article class="feature"><span class="num">01</span><h3>Four modes</h3><p>Code, Write, Split and Read — pick a view for each task and switch any time.</p></article>
-          <article class="feature"><span class="num">02</span><h3>Quick Look</h3><p>Click the eye icon or press Space on a file in the tree to preview it instantly. Esc closes it.</p></article>
+          <article class="feature"><span class="num">02</span><h3>Quick Look</h3><p>Press Ctrl+Space on a file in the tree, use the tray menu, or run <code>rmd --quick-look file.md</code>. Esc closes the preview.</p></article>
           <article class="feature"><span class="num">03</span><h3>File tree &amp; outline</h3><p>Browse folders and jump between headings from the collapsible sidebar.</p></article>
           <article class="feature"><span class="num">04</span><h3>Collapsible sidebar</h3><p>Click the panel icon or press Ctrl+B to give the editor the full window width.</p></article>
           <article class="feature"><span class="num">05</span><h3>Windows .md handler</h3><p>The installer registers RMD for .md and .markdown files so double-click just works.</p></article>
@@ -196,9 +223,10 @@
     <section class="final-cta">
       <div class="wrap">
         <h2>Ready to open your next README?</h2>
-        <p>Download the Windows installer, or read the docs first.</p>
+        <p>Download the Windows or Linux package, or read the docs first.</p>
         <div class="cta-row" style="justify-content:center">
           <a class="btn btn-primary" href="https://github.com/RamezHany/RMD/releases/latest">Download for Windows</a>
+          <a class="btn btn-secondary" href="https://github.com/RamezHany/RMD/releases/latest">Download for Linux</a>
           <a class="btn btn-secondary" href="docs/">Read the docs</a>
         </div>
       </div>

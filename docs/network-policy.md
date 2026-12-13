@@ -68,19 +68,42 @@ those roots, `..` escapes that leave them, and UNC paths (`\\host\share\...`) ar
 rejected and rendered as the local badge instead of becoming `asset:` URLs. Write
 mode validates local images through the same allow-list before converting them.
 
-## WebView2 HTTPS connections observed during QA
+## Native webview platform traffic
 
-The QA report saw two established HTTPS connections from the Edge WebView2 process
-to `40.101.113.79:443` (a Microsoft address range). Source inspection found no code
-path in RMD that opens a socket for these: they are WebView2/Chromium platform
-connections (component updates, Safe Browsing/SmartScreen reputation, or runtime
-telemetry), not application traffic. They are independent of the update-check
-toggle. WebView2 ships as a separately installed Microsoft runtime and manages
-those checks itself; the RMD build does not enable any telemetry or API calls.
+RMD itself opens no sockets other than the opt-in GitHub update check. The native
+webview runtime may make its own platform connections, independent of RMD's update
+toggle and code:
 
-Owners who want to block such platform traffic at the machine level can use standard
-Windows network controls for the WebView2 runtime / `msedgewebview2.exe`. RMD itself
-never needs network access to open, edit, render, or save local Markdown files.
+- **Windows (WebView2 / Edge Chromium):** QA observed two established HTTPS
+  connections to `40.101.113.79:443` (a Microsoft address range) from
+  `msedgewebview2.exe`. Source inspection found no RMD code path that opens these
+  sockets. They are WebView2 component-update, Safe Browsing/SmartScreen or runtime
+  connections, not application traffic.
+- **Linux (WebKitGTK):** the same guarantee applies — RMD makes no application
+  network calls besides the update check. WebKitGTK may perform platform-level
+  work (for example, GStreamer or certificate-related lookups) through system
+  libraries; RMD does not request or configure it.
+
+RMD never needs network access to open, edit, render, or save local Markdown files.
+To block platform traffic at machine level, use your OS firewall controls for the
+`msedgewebview2.exe` process on Windows, or for the RMD process / WebKitGTK
+libraries on Linux.
+
+## Local error log
+
+Panics and webview errors are written only to a local file; nothing is uploaded.
+The active path is shown in the **Local diagnostics** section of the error screen:
+
+- **Windows:** `%APPDATA%\com.ramezhany.rmd\logs\rmd-error.log` (the Tauri bundle
+  identifier, not `%APPDATA%\RMD`).
+- **Linux:** `$XDG_CONFIG_HOME/com.ramezhany.rmd/logs/rmd-error.log`, or
+  `~/.config/com.ramezhany.rmd/logs/rmd-error.log` when `XDG_CONFIG_HOME` is unset.
+- **Fallback:** if the configuration directory cannot be resolved (including on
+  other platforms), the log is written to the system temporary directory as
+  `rmd-error-fallback/logs/rmd-error.log`; the diagnostics output reports the
+  active path so you can tell which location is in use.
+
+`get_diagnostics()` reads the tail of that file back to the local frontend only.
 
 ## Verification checklist (Windows)
 
@@ -94,3 +117,19 @@ never needs network access to open, edit, render, or save local Markdown files.
 4. Turn the toggle **off** again while a check might be in flight: no update result
    is shown afterwards and no further requests are made.
 5. Restart RMD and confirm the toggle kept its state.
+6. Trigger a local error and copy diagnostics from the error screen; confirm the
+   displayed log path matches `%APPDATA%\com.ramezhany.rmd\logs\rmd-error.log`.
+
+## Verification checklist (Linux)
+
+1. With the toggle **off** (the default), run RMD for a few minutes with files open.
+   No connection to `api.github.com` originates from the RMD process, and
+   **Check now** is disabled.
+2. Turn the toggle **on** and confirm exactly one request to `api.github.com`, with
+   no further requests for 6 hours.
+3. In Read mode, click an `https://` link: a confirmation appears; cancelling does
+   nothing, confirming opens the system browser through `xdg-open`.
+4. Turn the toggle **off** again; no update result is shown and no requests follow.
+5. Restart RMD and confirm the toggle kept its state.
+6. Trigger a local error and copy diagnostics from the error screen; confirm the
+   displayed log path matches the XDG path (or the `/tmp` fallback) documented above.
