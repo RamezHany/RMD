@@ -38,7 +38,7 @@ So I'm building it myself.
 - **Four modes** — **Code** (CodeMirror 6), **Write** (rich text, TipTap), **Split** (edit + live preview), **Read** (clean reading view).
 - **Quick Look** — select a `.md` file, press Ctrl+Space: the rendered page opens instantly in a dedicated window.
 - **GitHub-faithful preview** — what you see is what GitHub renders: tables, alerts, task lists, SVG badges and shields, relative images, syntax highlighting.
-- **Made for opening files fast** — double-click a `.md` file when RMD is the registered default (Windows), run `rmd file.md`, or pass `--quick-look`. A second launch forwards the file into the already-running window (single instance).
+- **Made for opening files fast** — double-click a `.md` file when RMD is the registered default (Windows), run `rmd file.md`, or pass `--quick-look`. The Windows NSIS installer adds its install directory to your user PATH, so `rmd` works in new terminals (open a fresh one after installing). A second launch forwards the file into the already-running window (single instance).
 - **Windows integration** — Default apps / Open With registration, taskbar jump list of recent documents, an Open Recent menu, Snap Layouts and complete file/version metadata.
 - **Print and export** — Ctrl+P prints the rendered document or saves it as PDF; export standalone HTML with the active theme.
 - **Autosave** with an external-change conflict banner — if the file changes on disk while you edit, RMD tells you instead of silently overwriting. Closing with unsaved edits asks first, and read-only save failures offer Save As.

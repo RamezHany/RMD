@@ -107,7 +107,7 @@ interface AppStateContextValue {
   activeTabId: string | null;
   activeTab: OpenDocumentTab | null;
   selectTab: (tabId: string) => void;
-  closeTab: (tabId: string) => Promise<void>;
+  closeTab: (tabId: string, options?: { force?: boolean }) => Promise<void>;
   openWorkspaceFile: (file: WorkspaceFileNode) => void;
   openLocalFilePicker: () => Promise<void>;
   openFolderPicker: () => Promise<void>;
@@ -564,9 +564,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const closeTab = useCallback(
-    async (tabId: string) => {
+    async (tabId: string, options?: { force?: boolean }) => {
       const target = tabs.find((tab) => tab.id === tabId);
-      if (target && isDirtyTab(target)) {
+      if (!options?.force && target && isDirtyTab(target)) {
         const discard = await confirmDiscardChanges(target.name);
         if (!discard) return;
       }
@@ -892,7 +892,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
       if (fileConflict.kind === "Removed") {
         setConflictForTab(tab.id, null);
-        await closeTab(tab.id);
+        // The conflict banner already asks the user to acknowledge that the
+        // file was removed; don't ask about discarding edits a second time.
+        await closeTab(tab.id, { force: true });
         return;
       }
 

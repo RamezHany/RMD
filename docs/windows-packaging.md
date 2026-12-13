@@ -3,7 +3,8 @@
 ## Configured in-repo
 - Official RH Navy icons under `src-tauri/icons/` (`icon.ico`, `icon.icns`, PNG sizes)
 - Bundle metadata, `.md`/`.markdown` file associations in the base config (kept for
-  Linux/macOS), NSIS current-user installer, WiX language
+  Linux/macOS), NSIS current-user installer. Windows ships **NSIS only** — there is no
+  WiX/MSI target in this repository.
 - `tauri.windows.conf.json` makes NSIS the explicit Windows bundle target and sets
   `bundle.fileAssociations: null`; JSON merge-patch drops the base association on Windows so
   Tauri does not generate its generic `Markdown` ProgId. Other platforms keep the base
@@ -47,13 +48,21 @@
   process remains in Task Manager, restore from the tray, and close again; then disable the
   setting and confirm ✕ exits the process.
 
-## PATH registration
-Tauri NSIS/MSI current-user installs place the binary under the user install directory.
-v0.1 relies on the installer Start Menu shortcut plus file associations; agents should verify
-`%LOCALAPPDATA%\\RMD` (or the published install dir) is on PATH after a clean Windows install
-and document measured installer/binary sizes in the GitHub Release notes.
+## CLI / PATH registration (#258)
+- The Windows installer is **NSIS** with `installMode: currentUser`: no administrator prompt,
+  and with the default per-user install `$INSTDIR` is `%LOCALAPPDATA%\RMD`.
+- In `POSTINSTALL` the installer appends `$INSTDIR` to `HKCU\Environment\Path` **only if that
+  entry is not already there** (guarded with `StrStr`), so repairs and upgrades do not create
+  duplicates. The value is written with `WriteRegExpandStr`, then a `WM_SETTINGCHANGE`
+  broadcast (`SendMessageTimeoutW`) tells running processes to reload the environment.
+- In `POSTUNINSTALL` the installer removes **exactly the `$INSTDIR` entry it added** (exact
+  string matches only) and broadcasts `WM_SETTINGCHANGE` again. PATH entries belonging to
+  other software are never touched.
+- **Open a new terminal** after installing or upgrading: new shells inherit the updated PATH
+  and `rmd file.md` resolves. Terminals that were already open keep their old environment —
+  until you start a fresh one, use the full path, e.g. `%LOCALAPPDATA%\RMD\rmd.exe file.md`.
 
-## Windows-only checks (not verifiable on the Linux build agent)
+## Windows-only checks (manual; the build itself runs on CI)
 1. `npm run tauri build` on Windows; confirm the NSIS output is
    `src-tauri/target/release/bundle/nsis/RMD_*_setup.exe`.
 2. Run that installer as a standard user; confirm no admin/UAC elevation and a per-user install.
@@ -75,6 +84,13 @@ Trusted Signing or an OV/EV code-signing cert) is wired into Tauri
 (`certificateThumbprint` / timestamp server). **Do not buy a certificate in an agent loop** —
 that stays an owner decision on #75. Users can continue with **More info → Run anyway**.
 
-## Verification status
-`npm run tauri build` for Windows was not executed on the Linux packaging agent. Run on a
-Windows runner / machine before cutting the public installer artifacts.
+## Build / verification status
+- Windows is built and guarded on CI: `.github/workflows/ci.yml` runs
+  `npm run tauri build -- --ci` on `windows-latest` and checks the association config and
+  installer hooks (no `WriteRegStr HKCR`). Tagged releases use
+  `.github/workflows/release-windows.yml`, which builds the NSIS `*-setup.exe` from
+  `src-tauri/target/release/bundle/nsis` and attaches it to the GitHub release.
+- NSIS **cannot be compiled on Linux**, so the installer-hook changes here were reviewed but
+  not run on this agent. The interactive steps above still need a manual pass on Windows
+  (including a clean install, an upgrade, and an uninstall to check PATH dedupe/removal).
+- Record measured installer/binary sizes in the GitHub Release notes.

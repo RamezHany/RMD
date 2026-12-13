@@ -23,6 +23,11 @@ export async function openExternalUrl(url: string): Promise<void> {
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
+/** Confirm with the user before handing an explicitly clicked link to the browser. */
+export async function confirmAndOpenExternalUrl(url: string): Promise<void> {
+  if (await confirmOpenExternalUrl(url)) await openExternalUrl(url);
+}
+
 export async function setLaunchAtLogin(enabled: boolean): Promise<void> {
   if (!isTauriRuntime()) return;
   const { enable, disable } = await import("@tauri-apps/plugin-autostart");

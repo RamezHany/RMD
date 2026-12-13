@@ -4,7 +4,7 @@ import {
   type AvailableUpdate,
   type UpdateCheckStatus,
 } from "../state/updateCheck";
-import { openExternalUrl } from "../lib/bridge";
+import { confirmAndOpenExternalUrl } from "../lib/bridge";
 import {
   DEFAULT_SHORTCUTS,
   SHORTCUT_ACTIONS,
@@ -246,7 +246,7 @@ export function SettingsScreen() {
                 <button
                   type="button"
                   className="rh-btn rh-btn--ghost"
-                  onClick={() => void openExternalUrl(available.releaseUrl)}
+                  onClick={() => void confirmAndOpenExternalUrl(available.releaseUrl)}
                 >
                   View release ↗
                 </button>
