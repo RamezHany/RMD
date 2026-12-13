@@ -36,7 +36,7 @@ So I'm building it myself.
 ## Features (shipped)
 
 - **Four modes** — **Code** (CodeMirror 6), **Write** (rich text, TipTap), **Split** (edit + live preview), **Read** (clean reading view).
-- **Quick Look** — select a `.md` file, press Ctrl+Space: the rendered page opens instantly in a dedicated window.
+- **Quick Look** — press your Quick Look shortcut on a file in RMD's sidebar or editor, or run `rmd --quick-look file.md`: the rendered page opens instantly in a dedicated window. Large files are previewed in bounded chunks, with a hint when the view is partial.
 - **GitHub-faithful preview** — what you see is what GitHub renders: tables, alerts, task lists, SVG badges and shields, relative images, syntax highlighting.
 - **Made for opening files fast** — double-click a `.md` file when RMD is the registered default (Windows), run `rmd file.md`, or pass `--quick-look`. The Windows NSIS installer adds its install directory to your user PATH, so `rmd` works in new terminals (open a fresh one after installing). A second launch forwards the file into the already-running window (single instance).
 - **Windows integration** — Default apps / Open With registration, taskbar jump list of recent documents, an Open Recent menu, Snap Layouts and complete file/version metadata.
@@ -95,7 +95,7 @@ The full UI/UX is designed in Figma, in the RH brand (navy, silver, blue):
 
 **[RMD — App UI Design (Figma)](https://www.figma.com/design/kWLJEE0qfOL4nXtrFwrmHD)**
 
-- **App** — Welcome, the editor (Code · Write · Split · Read modes), the viewer, **Quick Look** (select a .md file, press Space — the rendered page opens instantly), first-run setup, and settings.
+- **App** — Welcome, the editor (Code · Write · Split · Read modes), the viewer, **Quick Look** (in-app shortcut on a file, or `rmd --quick-look file.md` — the rendered page opens instantly), first-run setup, and settings.
 - **Web** — the landing page, and the documentation site design (the docs cover both the product and the project's code structure).
 
 The current screens ship without the AI assistant, exactly as the release note above says.
