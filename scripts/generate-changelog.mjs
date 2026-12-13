@@ -41,6 +41,18 @@ function slug(value) {
 function renderMarkdown(markdown) {
   const output = [];
   let listOpen = false;
+  const usedIds = new Set();
+  const uniqueSlug = (heading) => {
+    const base = slug(heading);
+    let id = base;
+    let suffix = 2;
+    while (usedIds.has(id)) {
+      id = `${base}-${suffix}`;
+      suffix += 1;
+    }
+    usedIds.add(id);
+    return id;
+  };
   const closeList = () => {
     if (listOpen) {
       output.push("</ul>");
@@ -58,7 +70,7 @@ function renderMarkdown(markdown) {
     if (heading) {
       closeList();
       const level = heading[1].length;
-      output.push(`<h${level} id="${slug(heading[2])}">${inline(heading[2])}</h${level}>`);
+      output.push(`<h${level} id="${uniqueSlug(heading[2])}">${inline(heading[2])}</h${level}>`);
       continue;
     }
     if (/^[-*]\s+/.test(line)) {
