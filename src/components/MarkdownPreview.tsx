@@ -6,7 +6,7 @@ import {
   useRef,
   type MouseEvent,
 } from "react";
-import { confirmOpenExternalUrl, openExternalUrl } from "../lib/bridge";
+import { confirmAndOpenExternalUrl } from "../lib/bridge";
 import { LoadingIndicator } from "./LoadingIndicator";
 
 export interface MarkdownPreviewHandle {
@@ -109,9 +109,7 @@ export const MarkdownPreview = forwardRef<MarkdownPreviewHandle, MarkdownPreview
       const href = anchor.getAttribute("href") ?? "";
       if (/^https?:\/\//i.test(href)) {
         e.preventDefault();
-        void (async () => {
-          if (await confirmOpenExternalUrl(href)) await openExternalUrl(href);
-        })();
+        void confirmAndOpenExternalUrl(href);
         return;
       }
       if (href.startsWith("#") && href.length > 1) {

@@ -1,5 +1,5 @@
 import rmdMarkUrl from "../assets/rmd-mark.svg";
-import { openExternalUrl } from "../lib/bridge";
+import { confirmAndOpenExternalUrl } from "../lib/bridge";
 import { SettingsSection, useAppState } from "../state/appStore";
 import {
   useUpdateCheck,
@@ -111,7 +111,7 @@ export function AboutScreen() {
             <button
               type="button"
               className="about-update-btn"
-              onClick={() => void openExternalUrl(available.releaseUrl)}
+              onClick={() => void confirmAndOpenExternalUrl(available.releaseUrl)}
             >
               View release ↗
             </button>
@@ -122,7 +122,7 @@ export function AboutScreen() {
           <button
             type="button"
             className="about-ext-link"
-            onClick={() => void openExternalUrl("https://github.com/RamezHany/RMD")}
+            onClick={() => void confirmAndOpenExternalUrl("https://github.com/RamezHany/RMD")}
           >
             GitHub ↗
           </button>
@@ -130,7 +130,9 @@ export function AboutScreen() {
             type="button"
             className="about-ext-link"
             onClick={() =>
-              void openExternalUrl("https://github.com/RamezHany/RMD/blob/main/docs/SPEC.md")
+              void confirmAndOpenExternalUrl(
+                "https://github.com/RamezHany/RMD/blob/main/docs/SPEC.md"
+              )
             }
           >
             Documentation ↗
@@ -138,7 +140,9 @@ export function AboutScreen() {
           <button
             type="button"
             className="about-ext-link"
-            onClick={() => void openExternalUrl("https://github.com/RamezHany/RMD/issues")}
+            onClick={() =>
+              void confirmAndOpenExternalUrl("https://github.com/RamezHany/RMD/issues")
+            }
           >
             Report an issue ↗
           </button>

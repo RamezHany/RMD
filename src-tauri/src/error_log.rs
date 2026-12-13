@@ -23,8 +23,12 @@ static LOG_PATH: OnceLock<PathBuf> = OnceLock::new();
 static LOG_LOCK: Mutex<()> = Mutex::new(());
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
-/// Install the panic hook and point it at `%APPDATA%\RMD\logs\rmd-error.log`
-/// (or the platform's app config directory on non-Windows systems).
+/// Install the panic hook and point it at
+/// `%APPDATA%\com.ramezhany.rmd\logs\rmd-error.log` on Windows (the Tauri bundle
+/// identifier, not `%APPDATA%\RMD`) and at
+/// `$XDG_CONFIG_HOME/com.ramezhany.rmd/logs/rmd-error.log` on Linux
+/// (`~/.config/com.ramezhany.rmd/logs/rmd-error.log` when XDG_CONFIG_HOME is unset);
+/// other platforms use their app config directory.
 pub fn init_error_log(app: &AppHandle) {
     let config_dir = app
         .path()

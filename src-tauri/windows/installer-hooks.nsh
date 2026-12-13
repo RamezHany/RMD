@@ -33,6 +33,15 @@ Var RMD_LEGACY_MATCH
 Var RMD_SETTINGS_FILE
 Var RMD_SETTINGS_LINE
 Var RMD_SETTINGS_MATCH
+; #258: current-user PATH bookkeeping (install dir added once, removed on uninstall).
+Var RMD_USER_PATH
+Var RMD_PATH_MATCH
+Var RMD_PATH_LEN
+Var RMD_PATH_KEEP
+Var RMD_PATH_TAIL
+Var RMD_PATH_HEAD
+Var RMD_PATH_NEW
+Var RMD_PATH_BROADCAST
 
 ; The "Set RMD as default for .md" switch decides whether setup claims the
 ; default. Missing setting means enabled (the app's default); an explicit
@@ -124,6 +133,26 @@ Var RMD_SETTINGS_MATCH
     WriteRegStr HKCU "Software\Classes\.markdown" "" "${RMD_PROGID}"
   rmd_postinst_keep_default:
 
+  ; #258: make `rmd file.md` work in new terminals without an admin install.
+  ; Append $INSTDIR to the user's PATH only when the exact entry is absent, so
+  ; repair/upgrade runs never duplicate it. StrStr is instantiated above by #247.
+  ReadRegStr $RMD_USER_PATH HKCU "Environment" "Path"
+  StrCmp $RMD_USER_PATH "$INSTDIR" rmd_add_path_done
+  ${StrStr} $RMD_PATH_MATCH "$RMD_USER_PATH" "$INSTDIR;"
+  StrCmp $RMD_PATH_MATCH "" 0 rmd_add_path_done
+  ${StrStr} $RMD_PATH_MATCH "$RMD_USER_PATH" ";$INSTDIR"
+  StrCmp $RMD_PATH_MATCH "" 0 rmd_add_path_done
+  StrCmp $RMD_USER_PATH "" rmd_add_path_only
+    WriteRegExpandStr HKCU "Environment" "Path" "$RMD_USER_PATH;$INSTDIR"
+    Goto rmd_add_path_notify
+rmd_add_path_only:
+    WriteRegExpandStr HKCU "Environment" "Path" "$INSTDIR"
+rmd_add_path_notify:
+    ; Tell already-running processes (Explorer, shells) to reload the environment.
+    System::Call 'user32::SendMessageTimeoutW(i 0xffff, i 0x001A, i 0, t "Environment", i 2, i 5000, *i .s)'
+    Pop $RMD_PATH_BROADCAST
+rmd_add_path_done:
+
   !insertmacro UPDATEFILEASSOC
 !macroend
 
@@ -146,6 +175,36 @@ Var RMD_SETTINGS_MATCH
   DeleteRegValue HKCU "Software\RegisteredApplications" "RMD"
   DeleteRegValue HKCU "Software\Classes\.md\OpenWithProgids" "${RMD_PROGID}"
   DeleteRegValue HKCU "Software\Classes\.markdown\OpenWithProgids" "${RMD_PROGID}"
+
+  ; #258: remove exactly the PATH entry we appended. No StrStr here — only
+  ; exact comparisons, so other software's entries are never touched.
+  ReadRegStr $RMD_USER_PATH HKCU "Environment" "Path"
+  StrCmp $RMD_USER_PATH "$INSTDIR" rmd_remove_path_clear
+  StrLen $RMD_PATH_LEN "$INSTDIR"
+  IntOp $RMD_PATH_LEN $RMD_PATH_LEN + 1
+  StrCpy $RMD_PATH_TAIL $RMD_USER_PATH $RMD_PATH_LEN -$RMD_PATH_LEN
+  StrCmp $RMD_PATH_TAIL ";$INSTDIR" rmd_remove_path_tail
+  StrCpy $RMD_PATH_HEAD $RMD_USER_PATH $RMD_PATH_LEN
+  StrCmp $RMD_PATH_HEAD "$INSTDIR;" rmd_remove_path_head
+  Goto rmd_remove_path_done
+rmd_remove_path_clear:
+  DeleteRegValue HKCU "Environment" "Path"
+  Goto rmd_remove_path_notify
+rmd_remove_path_tail:
+  StrLen $RMD_PATH_KEEP $RMD_USER_PATH
+  IntOp $RMD_PATH_KEEP $RMD_PATH_KEEP - $RMD_PATH_LEN
+  StrCpy $RMD_PATH_NEW $RMD_USER_PATH $RMD_PATH_KEEP
+  WriteRegExpandStr HKCU "Environment" "Path" "$RMD_PATH_NEW"
+  Goto rmd_remove_path_notify
+rmd_remove_path_head:
+  StrLen $RMD_PATH_KEEP $RMD_USER_PATH
+  IntOp $RMD_PATH_KEEP $RMD_PATH_KEEP - $RMD_PATH_LEN
+  StrCpy $RMD_PATH_NEW $RMD_USER_PATH $RMD_PATH_KEEP $RMD_PATH_LEN
+  WriteRegExpandStr HKCU "Environment" "Path" "$RMD_PATH_NEW"
+rmd_remove_path_notify:
+  System::Call 'user32::SendMessageTimeoutW(i 0xffff, i 0x001A, i 0, t "Environment", i 2, i 5000, *i .s)'
+  Pop $RMD_PATH_BROADCAST
+rmd_remove_path_done:
 
   !insertmacro UPDATEFILEASSOC
 !macroend
