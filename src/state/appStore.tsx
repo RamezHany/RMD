@@ -404,11 +404,20 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setPreviewLineLimit(PREVIEW_CHUNK_LINES);
+    setActiveHeadingId(null);
   }, [activeTab?.id]);
 
   useEffect(() => {
     let cancelled = false;
     const content = activeTab?.content ?? "";
+    // #194: drop render-derived state before each run so a failure or a tab
+    // switch can never leave stale outline/truncation data on screen.
+    setRenderedHtml("");
+    setHeadings([]);
+    setWordCount(0);
+    setPreviewTruncated(false);
+    setPreviewRenderedLines(0);
+    setPreviewTotalLines(0);
     // Debounce the Rust render so fast typing does not re-render a 1 MB document
     // on every keystroke. Large files get a longer pause than normal notes.
     const delay = content.length > 200_000 ? 250 : 60;
@@ -428,7 +437,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           }
         })
         .catch(() => {
-          if (!cancelled) setRenderedHtml("");
+          if (cancelled) return;
+          setRenderedHtml("");
+          setHeadings([]);
+          setWordCount(0);
+          setPreviewTruncated(false);
+          setPreviewRenderedLines(0);
+          setPreviewTotalLines(0);
+          setActiveHeadingId(null);
         })
         .finally(() => {
           if (!cancelled) setPreviewLoading(false);
@@ -444,41 +460,45 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setPreviewLineLimit((prev) => prev + PREVIEW_CHUNK_LINES);
   }, []);
 
+  // #196: keep state updaters pure so StrictMode double-invocation cannot
+  // duplicate IPC/OS side effects. Compute the next value from a ref instead.
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
   const updateSettings = useCallback(
     (patch: Partial<RmdSettings>) => {
-      setSettings((prev) => {
-        const next = { ...prev, ...patch };
-        if (patch.shortcuts) {
-          next.shortcuts = mergeShortcuts(patch.shortcuts);
-          if (patch.shortcuts.quickLook) {
-            next.quickLookShortcut = patch.shortcuts.quickLook;
-          }
+      const prev = settingsRef.current;
+      const next = { ...prev, ...patch };
+      if (patch.shortcuts) {
+        next.shortcuts = mergeShortcuts(patch.shortcuts);
+        if (patch.shortcuts.quickLook) {
+          next.quickLookShortcut = patch.shortcuts.quickLook;
         }
-        if (patch.quickLookShortcut && !patch.shortcuts) {
-          next.shortcuts = {
-            ...next.shortcuts,
-            quickLook: patch.quickLookShortcut,
-          };
-        }
-        if (typeof patch.launchAtLogin === "boolean") {
-          void setLaunchAtLogin(patch.launchAtLogin);
-        }
-        if (typeof patch.setDefaultAppForMd === "boolean") {
-          void setMarkdownFileAssociation(patch.setDefaultAppForMd);
-        }
-        persistSettings(next, setupCompleted, recentFiles);
-        return next;
-      });
+      }
+      if (patch.quickLookShortcut && !patch.shortcuts) {
+        next.shortcuts = {
+          ...next.shortcuts,
+          quickLook: patch.quickLookShortcut,
+        };
+      }
+      settingsRef.current = next;
+      setSettings(next);
+      if (typeof patch.launchAtLogin === "boolean") {
+        void setLaunchAtLogin(patch.launchAtLogin);
+      }
+      if (typeof patch.setDefaultAppForMd === "boolean") {
+        void setMarkdownFileAssociation(patch.setDefaultAppForMd);
+      }
+      persistSettings(next, setupCompleted, recentFiles);
     },
     [persistSettings, recentFiles, setupCompleted]
   );
 
   const toggleSidebar = useCallback(() => {
-    setSettings((prev) => {
-      const next = { ...prev, sidebarOpen: !prev.sidebarOpen };
-      persistSettings(next, setupCompleted, recentFiles);
-      return next;
-    });
+    const next = { ...settingsRef.current, sidebarOpen: !settingsRef.current.sidebarOpen };
+    settingsRef.current = next;
+    setSettings(next);
+    persistSettings(next, setupCompleted, recentFiles);
   }, [persistSettings, setupCompleted, recentFiles]);
 
   const completeSetup = useCallback(() => {

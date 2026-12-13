@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
@@ -11,6 +11,10 @@ import { SidebarOpenTab } from "./SidebarOpenTab";
 
 interface WriteModeEditorProps {
   onSelectHeading: (heading: HeadingItem) => void;
+}
+
+export interface WriteModeEditorHandle {
+  scrollToHeading: (heading: HeadingItem) => void;
 }
 
 const BLOCK_OPTIONS = ["Heading 1", "Heading 2", "Heading 3", "Body text", "Quote"] as const;
@@ -54,7 +58,8 @@ function joinFsPath(baseDir: string, relative: string): string {
   return `${root}${stack.join(sep)}`;
 }
 
-export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
+export const WriteModeEditor = forwardRef<WriteModeEditorHandle, WriteModeEditorProps>(
+  function WriteModeEditor({ onSelectHeading }, ref) {
   const { activeTab, updateActiveContent, setCursor, settings } = useAppState();
   // Tiptap keeps the callback it was created with; route through a ref so edits
   // always reach the current store action.
@@ -184,6 +189,35 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
       if (transaction.docChanged) refreshMarkState(ed);
     },
   });
+
+  // #236: expose a heading-navigation path for the shared sidebar outline.
+  useImperativeHandle(
+    ref,
+    () => ({
+      scrollToHeading: (heading: HeadingItem) => {
+        if (!editor) return;
+        let found = false;
+        editor.state.doc.descendants((node, pos) => {
+          if (found) return false;
+          if (
+            node.type.name === "heading" &&
+            node.attrs.level === heading.level &&
+            node.textContent.trim() === heading.text.trim()
+          ) {
+            const dom = editor.view.nodeDOM(pos);
+            if (dom instanceof HTMLElement) {
+              dom.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+            editor.commands.setTextSelection(pos + 1);
+            found = true;
+            return false;
+          }
+          return true;
+        });
+      },
+    }),
+    [editor]
+  );
 
   useEffect(() => {
     if (!editor) return;
@@ -521,4 +555,5 @@ export function WriteModeEditor({ onSelectHeading }: WriteModeEditorProps) {
       </div>
     </div>
   );
-}
+  }
+);
