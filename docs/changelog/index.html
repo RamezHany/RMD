@@ -52,15 +52,36 @@
 
   <main class="wrap docs-content changelog-page">
 <h1 id="changelog">Changelog</h1>
-<h2 id="unreleased">Unreleased</h2>
+<h2 id="v027-2026-12-13">v0.2.7 — 2026-12-13</h2>
+<p>Compact Windows installer beta: the small bootstrapper replaces the embedded offline WebView2 runtime, and Linux packages are published with the release again.</p>
+<h3 id="added">Added</h3>
+<ul>
+<li>Linux <code>.deb</code> and <code>.AppImage</code> are attached to the v0.2.7 release again; the publish job flattens the artifact subfolders before generating checksums and fails if any of the three expected assets is missing (#303)</li>
+<li>A manual <code>workflow_dispatch</code> release path can fetch the Windows installer from the existing release and publish a complete set of assets (#303)</li>
+</ul>
 <h3 id="changed">Changed</h3>
 <ul>
-<li>Windows 10/11 already include WebView2, so the installer no longer embeds the full offline runtime. The NSIS installer switches to the small <code>embedBootstrapper</code> mode and is back to a few MB; on a machine without WebView2 the bootstrapper downloads it during setup (internet needed once) (#178)</li>
-<li>CI now fails if the Windows installer exceeds 30 MB or is not built with <code>embedBootstrapper</code>, preventing the offline runtime from being embedded again (#178)</li>
+<li>Windows 10/11 already ship WebView2, so the NSIS installer now uses the small <code>embedBootstrapper</code> instead of embedding the full offline runtime. The installer is back to a few MB; on a machine without WebView2 the bootstrapper downloads it during setup (internet needed once) (#178)</li>
+<li>CI verifies that the installer is built with <code>embedBootstrapper</code> and is no larger than 30 MB so the offline runtime cannot be embedded again (#178)</li>
+<li>Release notes and docs describe the compact installer and the one-time WebView2 download (#178)</li>
+</ul>
+<h3 id="fixed">Fixed</h3>
+<ul>
+<li>Linux release assets are no longer missed by <code>SHA256SUMS</code>: the publish job collects <code>.deb</code> and <code>.AppImage</code> from the artifact's <code>deb/</code> and <code>appimage/</code> subfolders (#303)</li>
+</ul>
+<h3 id="security">Security</h3>
+<ul>
+<li>No new security changes in this beta; the app remains offline by default with no runtime network calls and no AI features.</li>
+</ul>
+<h3 id="guarantees">Guarantees</h3>
+<ul>
+<li>No AI features, no runtime network calls, no design changes beyond the issues listed above</li>
+<li>GitHub releases stay marked as beta prereleases</li>
+<li>Code signing / SmartScreen Unknown publisher remains an owner decision (#75)</li>
 </ul>
 <h2 id="v026-2026-12-13">v0.2.6 — 2026-12-13</h2>
 <p>Beta hardening release: security, file handling, Quick Look, OS integration, packaging and CI.</p>
-<h3 id="added">Added</h3>
+<h3 id="added-2">Added</h3>
 <ul>
 <li>Opt-in automatic update checks, off by default; the app stays fully offline with the default settings (#162)</li>
 <li>Machine-readable identity, FAQ JSON-LD and AI-crawler policy, plus complete Pages head metadata, social cards and crawl files (#261, #262)</li>
@@ -77,7 +98,7 @@
 <li>Changelog asset ids deduplicated and unused SVG assets removed (#264)</li>
 <li>Rust and frontend modules split for maintainability (#160, #261, #262)</li>
 </ul>
-<h3 id="fixed">Fixed</h3>
+<h3 id="fixed-2">Fixed</h3>
 <ul>
 <li>Browser preview no longer hangs on fenced code blocks with info strings or four-backtick fences (#168)</li>
 <li>Closing the app with &quot;Run in background&quot; off now exits the process (#167)</li>
@@ -93,14 +114,14 @@
 <li>Editor render state, Write-mode outline navigation and incremental code-block highlighting corrected (#257, #171)</li>
 <li>Pages deploys retry transient failures and report failures on the commit (#260)</li>
 </ul>
-<h3 id="security">Security</h3>
+<h3 id="security-2">Security</h3>
 <ul>
 <li>Asset protocol scope replaced with runtime-registered roots; absolute paths, <code>..</code> escapes and UNC paths outside those roots are rejected (#166)</li>
 <li>All file commands now canonicalize paths and reject escapes from the workspace and opened documents (#173)</li>
 <li>Atomic saves use randomized temp files and <code>create_new</code> so pre-planted symlinks cannot redirect writes, and preserve file permissions (#245)</li>
 <li>Remote images remain blocked and single-letter drive paths stay valid through the sanitizer (#151)</li>
 </ul>
-<h3 id="guarantees">Guarantees</h3>
+<h3 id="guarantees-2">Guarantees</h3>
 <ul>
 <li>No AI features, no runtime network calls, no design changes beyond the issues listed above</li>
 <li>GitHub releases stay marked as beta prereleases</li>
@@ -113,7 +134,7 @@
 <li>Quick Look eye icon removed from the title bar; Ctrl+Space still opens Quick Look (#141)</li>
 <li>Sidebar toggle moved into the sidebar header in place of the X (#142)</li>
 </ul>
-<h3 id="fixed-2">Fixed</h3>
+<h3 id="fixed-3">Fixed</h3>
 <ul>
 <li>Live preview now re-renders as you type; Read mode shows current unsaved text (#143)</li>
 <li>Ctrl+S saves the active document and opens Save As for untitled files (#144)</li>
@@ -121,7 +142,7 @@
 <li>Mixed Arabic/English text uses per-block direction in Quick Look and previews (#146)</li>
 <li>Windows CI image-path test unblocked by keeping local drive paths through the sanitizer (#147)</li>
 </ul>
-<h3 id="guarantees-2">Guarantees</h3>
+<h3 id="guarantees-3">Guarantees</h3>
 <ul>
 <li>No AI features, no runtime network calls, no design changes beyond the issues listed above</li>
 <li>GitHub releases stay marked as beta prereleases</li>
@@ -129,7 +150,7 @@
 </ul>
 <h2 id="v024-2026-12-04">v0.2.4 — 2026-12-04</h2>
 <p>Beta follow-up after v0.2.3: five small Windows UX fixes.</p>
-<h3 id="added-2">Added</h3>
+<h3 id="added-3">Added</h3>
 <ul>
 <li>Loading indicator while file content is opening (#125)</li>
 <li>Edge arrow to reopen the sidebar when it is closed (#126)</li>
@@ -138,12 +159,12 @@
 <ul>
 <li>Snap Layouts flyout dismisses when the pointer leaves the maximize control (#127)</li>
 </ul>
-<h3 id="fixed-3">Fixed</h3>
+<h3 id="fixed-4">Fixed</h3>
 <ul>
 <li>Title-bar Quick Look icon is clickable again (#128)</li>
 <li>Closing Quick Look no longer leaves the main window looking crashed (#129)</li>
 </ul>
-<h3 id="guarantees-3">Guarantees</h3>
+<h3 id="guarantees-4">Guarantees</h3>
 <ul>
 <li>No AI features, no runtime network calls, no design changes beyond the issues listed above</li>
 <li>GitHub releases stay marked as beta prereleases</li>
@@ -151,7 +172,7 @@
 </ul>
 <h2 id="v023-2026-12-04">v0.2.3 — 2026-12-04</h2>
 <p>Windows QA follow-up plus the first published Linux install packages.</p>
-<h3 id="added-3">Added</h3>
+<h3 id="added-4">Added</h3>
 <ul>
 <li>Linux release packages: <code>.deb</code> and AppImage attached beside the Windows NSIS installer (#119)</li>
 <li>Explicit sidebar close (X) control, with clearer open/close title-bar labeling (#117)</li>
@@ -163,20 +184,20 @@
 <li>Welcome pills drop programming jargon (stack names / WYSIWYG) (#113)</li>
 <li>README and release docs cover Windows and Linux download assets</li>
 </ul>
-<h3 id="fixed-4">Fixed</h3>
+<h3 id="fixed-5">Fixed</h3>
 <ul>
 <li>About GitHub / Documentation / Report links open in the system browser (<code>opener:allow-default-urls</code>) (#116)</li>
 <li>Read ↔ Split and tab switches no longer remount CodeMirror and the preview on every click (#114)</li>
 <li>Autosave writes the latest dirty content, skips read-only tabs, and flushes on blur / hide (#39)</li>
 </ul>
-<h3 id="guarantees-4">Guarantees</h3>
+<h3 id="guarantees-5">Guarantees</h3>
 <ul>
 <li>No AI features, no runtime network calls, no design changes beyond the issues listed above</li>
 <li>Code signing / SmartScreen Unknown publisher remains an owner decision (#75, #112) — no certificate purchased in this release</li>
 </ul>
 <h2 id="v022-2026-12-03">v0.2.2 — 2026-12-03</h2>
 <p>QA-hardening release: all 31 issues from the Grok Build QA report on v0.2.0 are fixed, plus the release-process work in #99.</p>
-<h3 id="added-4">Added</h3>
+<h3 id="added-5">Added</h3>
 <ul>
 <li>Windows file association with <code>RMD.Markdown</code> ProgId, friendly icon, SupportedTypes and a RegisteredApplications capability for Default apps / Open With (#69)</li>
 <li>Taskbar jump-list recent documents and a File-style Open Recent menu (#72)</li>
@@ -195,7 +216,7 @@
 <li>Title-bar badge, About, footer and status bar all show the installed version; the fake update check is gone (#41, #63)</li>
 <li>CHANGELOG backfilled with the missing v0.2.1 entry (#99)</li>
 </ul>
-<h3 id="fixed-5">Fixed</h3>
+<h3 id="fixed-6">Fixed</h3>
 <ul>
 <li>Space types a space instead of opening Quick Look (#37)</li>
 <li>Closing the window asks before discarding unsaved changes (#55), and read-only save failures are reported with a Save As option (#56)</li>
@@ -208,13 +229,13 @@
 <li>Write mode keeps code highlighting and task items on one line (#42), only says &quot;edited&quot; for real unsaved changes (#43), and preserves soft line breaks on save (#53)</li>
 <li>Reading progress reaches 100% on short documents (#44); the window fits inside the monitor work area (#46)</li>
 </ul>
-<h3 id="guarantees-5">Guarantees</h3>
+<h3 id="guarantees-6">Guarantees</h3>
 <ul>
 <li>No AI features, no runtime network calls, no design changes beyond the issues listed above</li>
 </ul>
 <h2 id="v021-2026-12-03">v0.2.1 — 2026-12-03</h2>
 <p>Polish release after the first Windows installer.</p>
-<h3 id="added-5">Added</h3>
+<h3 id="added-6">Added</h3>
 <ul>
 <li>Collapsible sidebar with <code>Ctrl+B</code> and persisted open/closed state</li>
 <li>Product landing page and documentation site on GitHub Pages</li>
@@ -225,19 +246,19 @@
 <li>Removed the <code>rmd</code> wordmark next to the logo in the title bar; the logo mark stands alone</li>
 <li>Documentation updated to describe the shipped v0.2.1 behaviour</li>
 </ul>
-<h3 id="fixed-6">Fixed</h3>
+<h3 id="fixed-7">Fixed</h3>
 <ul>
 <li>Quick Look opened a blank white panel and blocked the app</li>
 <li>Write mode rendered two file trees</li>
 <li>User-facing version strings no longer disagree with the installed build</li>
 </ul>
-<h3 id="guarantees-6">Guarantees</h3>
+<h3 id="guarantees-7">Guarantees</h3>
 <ul>
 <li>No AI features, no runtime network calls, no design changes beyond these fixes</li>
 </ul>
 <h2 id="v020-2026-12-03">v0.2.0 — 2026-12-03</h2>
 <p>Windows installer release for issue #30.</p>
-<h3 id="added-6">Added</h3>
+<h3 id="added-7">Added</h3>
 <ul>
 <li>Explicit Windows NSIS build target and <code>RMD_0.2.0_*_setup.exe</code> release asset</li>
 <li>Per-user <code>.md</code> / <code>.markdown</code> file-association registration in the installer</li>
@@ -245,13 +266,13 @@
 <li>Single-instance forwarding of a second file launch into the running window</li>
 <li>Windows release workflow that builds and attaches the installer</li>
 </ul>
-<h3 id="guarantees-7">Guarantees</h3>
+<h3 id="guarantees-8">Guarantees</h3>
 <ul>
 <li>No AI features, no runtime network calls, no design changes</li>
 </ul>
 <h2 id="v010-2026-12-03">v0.1.0 — 2026-12-03</h2>
 <p>First public editor &amp; viewer release (no AI).</p>
-<h3 id="added-7">Added</h3>
+<h3 id="added-8">Added</h3>
 <ul>
 <li>Tauri 2 desktop shell with React + CodeMirror 6 + TipTap Write mode</li>
 <li>Native open/save/folder flows, CLI launch (<code>rmd file.md</code>, <code>--quick-look</code>)</li>
@@ -262,7 +283,7 @@
 <li>Dedicated Quick Look window, tray icon, OS autostart / <code>.md</code> association hooks</li>
 <li>Cross-platform CI workflow</li>
 </ul>
-<h3 id="guarantees-8">Guarantees</h3>
+<h3 id="guarantees-9">Guarantees</h3>
 <ul>
 <li>Zero AI features in v0.1</li>
 <li>Runtime CSP <code>connect-src 'none'</code> (no outbound network from the app webview)</li>

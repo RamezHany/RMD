@@ -1,10 +1,28 @@
 # Changelog
 
-## Unreleased
+## v0.2.7 — 2026-12-13
+
+Compact Windows installer beta: the small bootstrapper replaces the embedded offline WebView2 runtime, and Linux packages are published with the release again.
+
+### Added
+- Linux `.deb` and `.AppImage` are attached to the v0.2.7 release again; the publish job flattens the artifact subfolders before generating checksums and fails if any of the three expected assets is missing (#303)
+- A manual `workflow_dispatch` release path can fetch the Windows installer from the existing release and publish a complete set of assets (#303)
 
 ### Changed
-- Windows 10/11 already include WebView2, so the installer no longer embeds the full offline runtime. The NSIS installer switches to the small `embedBootstrapper` mode and is back to a few MB; on a machine without WebView2 the bootstrapper downloads it during setup (internet needed once) (#178)
-- CI now fails if the Windows installer exceeds 30 MB or is not built with `embedBootstrapper`, preventing the offline runtime from being embedded again (#178)
+- Windows 10/11 already ship WebView2, so the NSIS installer now uses the small `embedBootstrapper` instead of embedding the full offline runtime. The installer is back to a few MB; on a machine without WebView2 the bootstrapper downloads it during setup (internet needed once) (#178)
+- CI verifies that the installer is built with `embedBootstrapper` and is no larger than 30 MB so the offline runtime cannot be embedded again (#178)
+- Release notes and docs describe the compact installer and the one-time WebView2 download (#178)
+
+### Fixed
+- Linux release assets are no longer missed by `SHA256SUMS`: the publish job collects `.deb` and `.AppImage` from the artifact's `deb/` and `appimage/` subfolders (#303)
+
+### Security
+- No new security changes in this beta; the app remains offline by default with no runtime network calls and no AI features.
+
+### Guarantees
+- No AI features, no runtime network calls, no design changes beyond the issues listed above
+- GitHub releases stay marked as beta prereleases
+- Code signing / SmartScreen Unknown publisher remains an owner decision (#75)
 
 ## v0.2.6 — 2026-12-13
 
