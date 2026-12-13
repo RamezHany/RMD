@@ -35,11 +35,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Install Linux WebKit deps
+      # One shared apt list for every Linux job here and in the Linux release
+      # job (.github/workflows/release-linux.yml) — keep all copies in sync.
+      - name: Install Linux WebKit and bundler deps
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            xvfb \
+            xauth
+          sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2 || true
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
         with:
@@ -84,11 +99,26 @@ jobs:
           node-version: "22"
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
-      - name: Install Linux WebKit deps
+      # One shared apt list for every Linux job here and in the Linux release
+      # job (.github/workflows/release-linux.yml) — keep all copies in sync.
+      - name: Install Linux WebKit and bundler deps
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            xvfb \
+            xauth
+          sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2 || true
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
@@ -110,3 +140,80 @@ jobs:
         run: npm run tauri build -- --ci
         env:
           CI: true
+
+      - name: Inspect Linux .deb desktop entry
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEB=$(ls -1t src-tauri/target/release/bundle/deb/*.deb 2>/dev/null | head -n 1 || true)
+          if [ -z "$DEB" ]; then
+            echo "No .deb was produced by the Tauri build" >&2
+            exit 1
+          fi
+          echo "Inspecting $DEB"
+          dpkg-deb -I "$DEB"
+          dpkg-deb -c "$DEB"
+
+          DESKTOP=$(dpkg-deb -c "$DEB" | awk '{print $NF}' | grep -E '\.desktop$' | head -n 1 || true)
+          if [ -z "$DESKTOP" ]; then
+            echo "No .desktop file found inside $DEB" >&2
+            exit 1
+          fi
+          echo "Desktop entry: $DESKTOP"
+
+          TMPDIR=$(mktemp -d)
+          dpkg-deb -x "$DEB" "$TMPDIR"
+          DESKTOP_FILE="$TMPDIR/${DESKTOP#./}"
+          if [ ! -f "$DESKTOP_FILE" ]; then
+            echo "Desktop entry $DESKTOP_FILE missing after extraction" >&2
+            exit 1
+          fi
+          cat "$DESKTOP_FILE"
+
+          assert_desktop_line() {
+            if ! grep -Eq "$1" "$DESKTOP_FILE"; then
+              echo "Desktop entry is missing expected line: $2" >&2
+              exit 1
+            fi
+          }
+          assert_desktop_line '^\[Desktop Entry\]$' '[Desktop Entry]'
+          assert_desktop_line '^Name=RMD$' 'Name=RMD'
+          # Tauri uses " %F" as exec_arg when only file associations are configured.
+          assert_desktop_line '^Exec=([^[:space:]]*/)?rmd[[:space:]]+%[FfUu][[:space:]]*$' 'Exec=rmd %F'
+          assert_desktop_line '^MimeType=' 'a MimeType field'
+          assert_desktop_line '^MimeType=([^;]*;)*text/markdown(;|$)' 'text/markdown in MimeType'
+          assert_desktop_line '^MimeType=([^;]*;)*text/x-markdown(;|$)' 'text/x-markdown in MimeType'
+          echo "Desktop entry metadata looks valid"
+
+      - name: Headless AppImage smoke test (Xvfb)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APPIMAGE=$(ls -1t src-tauri/target/release/bundle/appimage/*.AppImage 2>/dev/null | head -n 1 || true)
+          if [ -z "$APPIMAGE" ]; then
+            echo "No AppImage was produced by the Tauri build" >&2
+            exit 1
+          fi
+          chmod +x "$APPIMAGE"
+          LOG=$(mktemp)
+          echo "Launching $APPIMAGE headlessly under Xvfb"
+          # --appimage-extract-and-run is FUSE-free (no mounted FUSE on runners).
+          # Start it in its own process group, wait past a startup grace period,
+          # then tear the group down. An early exit (crash, missing library, ...)
+          # fails the step instead of being mistaken for a successful launch.
+          setsid xvfb-run -a timeout --signal=TERM --kill-after=5s 30s \
+            "$APPIMAGE" --appimage-extract-and-run >"$LOG" 2>&1 &
+          PID=$!
+          sleep 12
+          if ! kill -0 "$PID" 2>/dev/null; then
+            echo "AppImage exited before startup could be confirmed" >&2
+            cat "$LOG" >&2
+            exit 1
+          fi
+          echo "AppImage process started successfully under Xvfb"
+          kill -TERM -- "-$PID" 2>/dev/null || true
+          wait "$PID" 2>/dev/null || true
+          echo "--- AppImage output ---"
+          cat "$LOG" || true
