@@ -135,6 +135,8 @@ jobs:
     permissions:
       contents: write
       actions: read
+    outputs:
+      tag: ${{ needs.linux-installer.outputs.tag }}
     # Secrets cannot be referenced in `if:` conditions. Mapping them to job-level
     # env lets the signing steps degrade gracefully when they are not configured.
     env:
@@ -245,3 +247,13 @@ jobs:
           files: ${{ steps.assets.outputs.assets }}
           generate_release_notes: true
           fail_on_unmatched_files: true
+
+  virustotal:
+    name: Scan published release with VirusTotal
+    needs: [publish]
+    # The called workflow skips its steps when VT_API_KEY is unset, so this never
+    # breaks an otherwise successful release.
+    uses: ./.github/workflows/virustotal.yml
+    with:
+      tag: ${{ needs.publish.outputs.tag }}
+    secrets: inherit
